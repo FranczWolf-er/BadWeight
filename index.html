@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#c2410c">
+<title>BadWeight – kalorické tabulky</title>
+<meta name="claude:search" content="Kalorické tabulky pro nabírání svalů a váhy. Zapisuješ snědená jídla po gramech z databáze běžných českých potravin a aplikace počítá kalorie, bílkoviny, sacharidy, tuky, vlákninu a cukry proti dennímu cíli. Obsahuje výpočet cíle s kalorickým přebytkem, záznam váhy a přehled trendu. Podobné jako Kalorické tabulky nebo MyFitnessPal.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="BadWeight">
+<script src="config.js"></script>
+<style>
+:root{
+  --bg:#f6f5f3;--card:#fff;--ink:#1f1a17;--mute:#6b625c;--line:#e4dfdb;
+  --acc:#c2410c;--acc-ink:#fff;--kc:#c2410c;--pr:#b91c1c;--ch:#d97706;--fa:#2563eb;--fi:#15803d;--su:#9333ea;
+  --ok:#166534;--okbg:#dcfce7;--soon:#92400e;--soonbg:#fef3c7;--late:#991b1b;--latebg:#fee2e2;
+  --danger:#b91c1c;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#141110;--card:#1e1a18;--ink:#f1ebe7;--mute:#b0a49c;--line:#342d29;
+  --acc:#fb923c;--acc-ink:#2a1205;--kc:#fb923c;--pr:#f87171;--ch:#fbbf24;--fa:#60a5fa;--fi:#4ade80;--su:#c084fc;
+  --ok:#86efac;--okbg:#14351f;--soon:#fcd34d;--soonbg:#3b2a0a;--late:#fca5a5;--latebg:#431414;--danger:#f87171;}
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+header{position:sticky;top:0;z-index:5;display:flex;gap:8px;align-items:center;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:var(--card);border-bottom:1px solid var(--line)}
+header .brand{flex:1;min-width:0;font-weight:800;font-size:18px;letter-spacing:-.01em}header .brand span{color:var(--acc)}
+.sync{font-size:11px;color:var(--mute);white-space:nowrap}.sync.local,.sync.err{color:var(--soon)}
+.iconbtn{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:8px 12px;font:inherit;cursor:pointer}
+main{max-width:640px;margin:0 auto;padding:12px 12px calc(84px + env(safe-area-inset-bottom))}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;min-width:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;padding:13px 0;cursor:pointer}
+nav button[aria-current=page]{color:var(--acc);font-weight:700;box-shadow:inset 0 3px 0 var(--acc)}
+h2{font-size:15px;margin:18px 2px 8px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.k{font-size:12px;color:var(--mute)}
+.v{font-size:22px;font-weight:700;margin-top:2px}
+.v small{font-size:13px;font-weight:500;color:var(--mute)}
+.sub{font-size:12px;color:var(--mute);margin-top:2px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:11px 14px;font:inherit;font-weight:600;cursor:pointer}
+.btn.primary{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.btn.danger{color:var(--danger);border-color:var(--danger)}
+.btn.sm{padding:6px 11px;font-size:14px;border-radius:10px}
+.actions .btn{flex:1;white-space:nowrap}
+.list{display:flex;flex-direction:column;gap:6px}
+.row{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--ink);font:inherit;cursor:pointer}
+.row .r1{display:flex;justify-content:space-between;gap:8px}
+.row .r2{font-size:13px;color:var(--mute);margin-top:2px}
+.empty{color:var(--mute);text-align:center;padding:22px 10px;background:var(--card);border:1px dashed var(--line);border-radius:12px}
+.banner{background:var(--soonbg);color:var(--soon);border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:10px}
+.banner .btn{padding:6px 10px;font-size:14px;margin:4px 4px 0 0}
+/* denní souhrn */
+.datenav{display:flex;align-items:center;gap:8px;margin-bottom:10px}.datenav b{flex:1;text-align:center;font-size:17px}
+.datenav .iconbtn{min-width:44px;font-size:18px;padding:6px 12px}
+.hero{display:grid;grid-template-columns:112px 1fr;gap:14px;align-items:center}
+.ring{position:relative;width:112px;height:112px}.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .tr{fill:none;stroke:var(--line);stroke-width:11}.ring .fg{fill:none;stroke:var(--kc);stroke-width:11;stroke-linecap:round;transition:stroke-dashoffset .5s}
+.ring .fg.over{stroke:var(--danger)}
+.ring .in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.ring .in b{font-size:22px;line-height:1}.ring .in span{font-size:11px;color:var(--mute);margin-top:3px}
+.mac{display:flex;flex-direction:column;gap:7px}
+.mb .ml{display:flex;justify-content:space-between;font-size:13px;gap:6px}.mb .ml span{color:var(--mute);white-space:nowrap}.mb .ml b{white-space:nowrap}
+.mb .t{height:8px;background:var(--bg);border-radius:4px;overflow:hidden;margin-top:3px;border:1px solid var(--line)}.mb .t i{display:block;height:100%;border-radius:4px}
+.meal{margin-top:10px}.meal .mh{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.meal .mh h3{margin:0;font-size:16px}.meal .mh .sub{margin:0}
+.ent{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:inherit;padding:9px 0;cursor:pointer}
+.ent:first-of-type{margin-top:8px}.ent .en{min-width:0}.ent .en div{font-size:12px;color:var(--mute)}.ent .ek{white-space:nowrap;font-weight:700;text-align:right}.ent .ek div{font-size:12px;color:var(--mute);font-weight:500}
+.wt{display:flex;align-items:center;justify-content:space-between;gap:10px}
+/* formuláře a sheet */
+#sheet{position:fixed;inset:0;z-index:20;display:none}
+#sheet.open{display:block}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.panel{position:absolute;left:0;right:0;bottom:0;max-height:92vh;display:flex;flex-direction:column;background:var(--card);border-radius:18px 18px 0 0;max-width:640px;margin:0 auto}
+.ph{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 6px}
+.ph h2{margin:0;font-size:18px;color:var(--ink);text-transform:none;letter-spacing:0}
+.x{border:0;background:none;color:var(--mute);font-size:20px;padding:4px 8px;cursor:pointer}
+.pb{overflow:auto;padding:6px 16px 10px;min-height:120px}
+.pf{display:flex;gap:8px;padding:10px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.pf .btn{flex:1}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+input,textarea,select.f{width:100%;font:inherit;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+textarea{min-height:140px;font:12px/1.3 ui-monospace,monospace}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.err{color:var(--danger);font-size:14px;margin:8px 0 0;min-height:1em}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:12px 0}.seg button{flex:1;border:0;background:var(--card);color:var(--mute);font:inherit;font-weight:600;padding:10px 4px;cursor:pointer}.seg button[aria-pressed=true]{background:var(--acc);color:var(--acc-ink)}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}.kv span:first-child{color:var(--mute)}.kv b{text-align:right;word-break:break-word}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chips button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:99px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.res{display:flex;flex-direction:column;margin-top:8px}
+.fr{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;padding:10px 2px;cursor:pointer}
+.fr .fn{min-width:0}.fr .fn div{font-size:12px;color:var(--mute)}.fr .fk{white-space:nowrap;font-size:13px;color:var(--mute);text-align:right}
+.tag{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;margin-left:6px;background:var(--okbg);color:var(--ok);vertical-align:1px}
+.pv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:12px}.pv div{background:var(--bg);border-radius:10px;padding:8px;text-align:center}.pv b{display:block;font-size:17px}.pv span{font-size:11px;color:var(--mute)}
+.pick{background:var(--bg);border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+/* přehled */
+.bars{display:flex;flex-direction:column;gap:5px}
+.bar{display:grid;grid-template-columns:58px minmax(0,1fr) 62px;gap:8px;align-items:center;font-size:13px}
+.bar .t{position:relative;height:14px;background:var(--bg);border-radius:7px;overflow:hidden}
+.bar .t i{display:block;height:100%;border-radius:7px}.bar .t u{position:absolute;top:0;bottom:0;width:2px;background:var(--ink);opacity:.55}
+.bar .n{text-align:right;white-space:nowrap}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--mute);margin:0 0 8px;flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+.lc{width:100%;height:auto;display:block}.lc text{fill:var(--mute);font-size:10px}.lc .g{stroke:var(--line);stroke-width:1}.lc .ln{fill:none;stroke:var(--acc);stroke-width:2.2;stroke-linejoin:round}.lc .raw{fill:var(--mute);opacity:.55}.lc .tg{stroke:var(--fi);stroke-width:1.4;stroke-dasharray:5 4}
+.yc{width:100%;border-collapse:collapse;font-size:13px}.yc th,.yc td{padding:6px 4px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}.yc th:first-child,.yc td:first-child{text-align:left}.yc th{color:var(--mute);font-weight:600}
+.tips{margin:0;padding-left:20px;font-size:14px}.tips li{margin:5px 0}
+@media (max-width:380px){.hero{grid-template-columns:96px 1fr}.ring{width:96px;height:96px}.three{grid-template-columns:1fr 1fr}}
+@media (prefers-reduced-motion:reduce){.ring .fg{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Bad<span>Weight</span></div>
+  <span id="sync" class="sync" role="status"></span>
+  <button class="iconbtn" data-act="settings" aria-label="Nastavení">⚙</button>
+</header>
+<main id="main"></main>
+<nav id="nav"></nav>
+<div id="sheet"></div>
+
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2,10));
+const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+
+/* ---------- databáze potravin (orientační hodnoty na 100 g) ----------
+   [název, kcal, bílkoviny, sacharidy, tuky, vláknina, cukry, porce g, název porce] */
+const FOODS_RAW=[
+['Pečivo a přílohy'],
+['Rohlík',290,9.5,56,2.5,2.5,3,43,'ks'],
+['Houska',290,9.5,56,2.5,2.5,3,55,'ks'],
+['Bulka celozrnná',255,10,44,4,6,3,60,'ks'],
+['Chléb kmínový',240,8,48,1.3,4.5,2,45,'krajíc'],
+['Chléb celozrnný',230,9,41,2.5,7,3,45,'krajíc'],
+['Toustový chléb',265,8,49,3.5,3,5,25,'plátek'],
+['Bageta',270,9,54,1.5,2.5,3,60,'kus 1/4'],
+['Tortilla pšeničná',300,8.5,50,7.5,3,2.5,60,'ks'],
+['Rýžové chlebíčky',385,8,81,3,4,0.5,8,'ks'],
+['Ovesné vločky',370,13,59,7,10,1,50,'porce'],
+['Müsli s ovocem',370,9,65,6,8,20,50,'porce'],
+['Corn flakes',375,7,84,1,3,8,40,'porce'],
+['Rýže bílá (suchá)',350,7,78,0.6,1.3,0.2,80,'porce'],
+['Rýže basmati (suchá)',350,8.5,77,0.8,1.5,0.3,80,'porce'],
+['Rýže vařená',130,2.7,28,0.3,0.4,0.1,200,'porce'],
+['Těstoviny (suché)',355,12.5,71,1.5,3,3,100,'porce'],
+['Těstoviny vařené',155,5.5,30,0.9,1.8,0.6,250,'porce'],
+['Těstoviny celozrnné (suché)',340,13,62,2.5,8,3,100,'porce'],
+['Kuskus (suchý)',360,12.5,72,1,5,0.5,80,'porce'],
+['Bulgur (suchý)',340,12,64,1.3,12,0.4,80,'porce'],
+['Quinoa (suchá)',368,14,64,6,7,0,80,'porce'],
+['Pohanka (suchá)',345,13,68,3.4,10,0,80,'porce'],
+['Jáhly (suché)',360,11,69,4,8.5,0.5,80,'porce'],
+['Brambory vařené',77,2,17,0.1,1.8,0.8,250,'porce'],
+['Bramborová kaše',95,2,14,3.5,1.5,1.5,250,'porce'],
+['Hranolky',290,3.4,36,15,3.8,0.3,150,'porce'],
+['Batáty vařené',86,1.6,20,0.1,3,4.2,200,'porce'],
+['Knedlík houskový',220,7,43,2,2,2,40,'plátek'],
+['Knedlík bramborový',170,4,34,1.5,2.5,1,40,'plátek'],
+['Mouka hladká',345,10,73,1,3,1],
+['Maso, ryby, vejce'],
+['Kuřecí prsa (syrová)',110,23,0,1.5,0,0,150,'porce'],
+['Kuřecí prsa (pečená)',160,31,0,3.5,0,0,120,'porce'],
+['Kuřecí stehno bez kůže (syrové)',120,19.5,0,4.5,0,0,150,'ks'],
+['Krůtí prsa (syrová)',105,24,0,1,0,0,150,'porce'],
+['Hovězí zadní (syrové)',120,22,0,3.5,0,0,150,'porce'],
+['Hovězí mleté 10 % tuku',175,20,0,10,0,0,125,'porce'],
+['Hovězí mleté 20 % tuku',250,17,0,20,0,0,125,'porce'],
+['Vepřová panenka (syrová)',115,21,0,3.5,0,0,150,'porce'],
+['Vepřová kotleta (syrová)',145,21,0,6.5,0,0,150,'porce'],
+['Vepřová krkovice (syrová)',230,17,0,18,0,0,150,'porce'],
+['Vepřový bůček (syrový)',400,12,0,39,0,0,100,'porce'],
+['Šunka nejvyšší jakosti',110,19,1,3.5,0,1,20,'plátek'],
+['Šunka standardní',120,16,2,5,0,1,20,'plátek'],
+['Salám (vysočina)',420,22,1,37,0,0.5,10,'plátek'],
+['Párky',270,12,1.5,24,0,0.5,50,'ks'],
+['Klobása',300,15,1,26,0,0.5,100,'ks'],
+['Slanina',400,14,0.5,38,0,0,15,'plátek'],
+['Tuňák ve vlastní šťávě',110,25,0,1,0,0,120,'konzerva'],
+['Tuňák v oleji (okapaný)',190,27,0,9,0,0,120,'konzerva'],
+['Losos (syrový)',200,20,0,13,0,0,125,'porce'],
+['Treska (syrová)',80,18,0,0.7,0,0,150,'porce'],
+['Pstruh (syrový)',140,20,0,6.5,0,0,150,'ks'],
+['Krevety',85,18,0.5,1,0,0,100,'porce'],
+['Vejce slepičí',140,12.5,0.7,9.7,0,0.7,55,'ks'],
+['Vaječný bílek',48,10.5,0.7,0.2,0,0.7,33,'ks'],
+['Mléčné výrobky'],
+['Mléko polotučné 1,5 %',47,3.3,4.8,1.5,0,4.8,250,'hrnek'],
+['Mléko plnotučné 3,5 %',64,3.3,4.7,3.5,0,4.7,250,'hrnek'],
+['Kefírové mléko',50,3.3,4.5,1.5,0,4.5,250,'hrnek'],
+['Jogurt bílý 3 %',66,4,5,3,0,5,150,'kelímek'],
+['Jogurt řecký 0 %',60,10,4,0.2,0,4,150,'kelímek'],
+['Jogurt řecký typ 10 %',125,4,4,10,0,4,140,'kelímek'],
+['Skyr',63,11,4,0.2,0,4,140,'kelímek'],
+['Tvaroh nízkotučný',75,13,4,0.5,0,4,250,'vanička'],
+['Tvaroh polotučný',115,12,3.5,5.5,0,3.5,250,'vanička'],
+['Cottage cheese',100,11,3,4.5,0,3,180,'kelímek'],
+['Proteinový pudink',75,10,5,1.5,0,4,200,'kelímek'],
+['Eidam 30 %',260,30,1,15,0,0,20,'plátek'],
+['Eidam 45 %',350,26,0.5,27,0,0,20,'plátek'],
+['Mozzarella',250,18,1,19.5,0,1,125,'kulička'],
+['Parmazán',400,33,0,29,0,0,10,'lžíce'],
+['Lučina',230,8,3,21,0,3,30,'porce'],
+['Máslo',745,0.7,0.6,82,0,0.6,10,'porce'],
+['Smetana ke šlehání 33 %',315,2.2,3,33,0,3,50,'porce'],
+['Doplňky'],
+['Syrovátkový protein',390,78,7,6,0,5,30,'odměrka'],
+['Gainer',380,15,75,2.5,1,15,100,'dávka'],
+['Proteinová tyčinka',350,30,35,10,5,3,60,'ks'],
+['Luštěniny a ořechy'],
+['Čočka (suchá)',350,25,50,1.5,11,2,80,'porce'],
+['Čočka vařená',115,9,20,0.4,8,1.8,200,'porce'],
+['Cizrna (konzerva, okapaná)',120,7,15,2.6,5,0.5,120,'porce'],
+['Fazole červené (konzerva)',100,7,14,0.5,6,0.5,120,'porce'],
+['Hrách (suchý)',340,23,50,1.5,15,3,80,'porce'],
+['Tofu',125,13,2,7.5,1,0.6,90,'porce'],
+['Sójové kousky (suché)',330,50,15,1,17,7,50,'porce'],
+['Arašídy',590,26,12,49,8,4,30,'hrst'],
+['Arašídové máslo',600,25,13,50,6,6,15,'lžíce'],
+['Mandle',600,21,9,52,12,4,30,'hrst'],
+['Vlašské ořechy',680,15,7,65,6.7,2.6,30,'hrst'],
+['Kešu',580,18,27,46,3,6,30,'hrst'],
+['Slunečnicová semínka',590,21,11,51,8.6,2.6,20,'lžíce'],
+['Lněné semínko',520,18,9,42,27,1.5,10,'lžíce'],
+['Chia semínka',490,17,8,31,34,0,10,'lžíce'],
+['Ovoce'],
+['Banán',90,1.1,21,0.3,2.6,17,120,'ks'],
+['Jablko',52,0.3,12,0.2,2.4,10,150,'ks'],
+['Hruška',57,0.4,13,0.1,3.1,10,170,'ks'],
+['Pomeranč',47,0.9,10,0.1,2.4,9,180,'ks'],
+['Mandarinka',53,0.8,12,0.3,1.8,10.5,80,'ks'],
+['Kiwi',61,1.1,12,0.5,3,9,75,'ks'],
+['Jahody',32,0.7,6,0.3,2,4.9,150,'miska'],
+['Borůvky',57,0.7,12,0.3,2.4,10,125,'miska'],
+['Hroznové víno',70,0.7,17,0.2,0.9,16,150,'miska'],
+['Ananas',50,0.5,12,0.1,1.4,10,150,'porce'],
+['Meloun vodní',30,0.6,7.5,0.2,0.4,6.2,300,'plátek'],
+['Avokádo',160,2,2,15,6.7,0.7,150,'ks'],
+['Rozinky',300,3,79,0.5,3.7,59,30,'hrst'],
+['Datle sušené',280,2.5,75,0.4,8,63,8,'ks'],
+['Zelenina'],
+['Rajče',18,0.9,3.9,0.2,1.2,2.6,100,'ks'],
+['Okurka salátová',15,0.7,3,0.1,0.5,1.7,300,'ks'],
+['Paprika',26,1,6,0.3,2,4.2,150,'ks'],
+['Brokolice',34,2.8,4.5,0.4,2.6,1.7,150,'porce'],
+['Mrkev',41,0.9,7.5,0.2,2.8,4.7,80,'ks'],
+['Cibule',40,1.1,9,0.1,1.7,4.2,100,'ks'],
+['Špenát',23,2.9,1.4,0.4,2.2,0.4,100,'porce'],
+['Hlávkový salát',15,1.4,2,0.2,1.3,0.8,80,'porce'],
+['Zelí kysané',20,1,3,0.1,2.5,1.8,150,'porce'],
+['Kukuřice sterilovaná',85,2.9,15,1.5,2.5,4.5,140,'konzerva'],
+['Hrášek mražený',80,5.4,11,0.4,5,5,100,'porce'],
+['Žampiony',22,3.1,2,0.3,1,2,100,'porce'],
+['Fazolové lusky',31,1.8,5,0.2,2.7,3.3,150,'porce'],
+['Cuketa',17,1.2,2.5,0.3,1,2.5,200,'ks'],
+['Tuky, pomazánky, omáčky'],
+['Olivový olej',884,0,0,100,0,0,10,'lžíce'],
+['Řepkový olej',884,0,0,100,0,0,10,'lžíce'],
+['Majonéza',680,1,2,75,0,1.5,15,'lžíce'],
+['Kečup',110,1.5,25,0.2,0.5,22,15,'lžíce'],
+['Hořčice plnotučná',90,5.5,6,4.5,1,4,10,'lžička'],
+['Med',305,0.3,81,0,0,80,20,'lžíce'],
+['Džem',250,0.5,60,0,1,55,20,'lžíce'],
+['Nutella',540,6,57,31,3.4,56,15,'lžíce'],
+['Hummus',240,7,14,17,5,0.5,50,'porce'],
+['Hotová jídla (orientačně)'],
+['Svíčková s knedlíkem',150,7,15,7,1,3,450,'porce'],
+['Guláš hovězí (bez přílohy)',130,12,5,7,0.8,2,250,'porce'],
+['Vepřo knedlo zelo',160,8,15,8,1.5,2,450,'porce'],
+['Řízek smažený vepřový',270,18,12,17,0.6,0.5,150,'ks'],
+['Smažený sýr',330,16,17,22,0.8,1,150,'porce'],
+['Bramborák',220,4,22,13,2,1,150,'ks'],
+['Pizza margherita',250,11,33,8,2,3,350,'pizza'],
+['Hamburger',250,13,26,10,1.5,5,200,'ks'],
+['Kebab v tortille',220,12,20,10,1.5,2,350,'ks'],
+['Kuřecí vývar s nudlemi',35,2.5,3,1.5,0.2,0.3,300,'talíř'],
+['Čočková polévka',70,4,9,2,2.5,1,300,'talíř'],
+['Sladkosti a nápoje'],
+['Hořká čokoláda 70 %',580,8,33,43,11,24,10,'dílek'],
+['Mléčná čokoláda',535,7.5,58,30,2,55,10,'dílek'],
+['Máslové sušenky',480,6.5,70,19,2,25,10,'ks'],
+['Croissant',410,8,45,21,2.5,10,60,'ks'],
+['Kobliha',340,7,45,15,1.5,15,80,'ks'],
+['Zmrzlina smetanová',210,3.5,24,11,0.5,21,100,'kopeček 2×'],
+['Coca-Cola',42,0,10.6,0,0,10.6,330,'plechovka'],
+['Pomerančový džus',44,0.7,10,0.2,0.2,8.4,250,'sklenice'],
+['Pivo 10°',37,0.4,3,0,0,0,500,'půllitr'],
+['Pivo 12°',45,0.5,3.5,0,0,0,500,'půllitr']
+];
+const FOODS=[];{let cat='';FOODS_RAW.forEach(r=>{if(r.length===1){cat=r[0];return;}
+  FOODS.push({id:'b-'+norm(r[0]).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''),name:r[0],cat:cat,n:{kcal:r[1],p:r[2],c:r[3],f:r[4],fib:r[5],sug:r[6]},portion:r[7]||null,pname:r[8]||'',builtin:true});});}
+
+/* ---------- úložiště ---------- */
+const KEY='badweight.v1';
+let storageOk=true;
+function loadDb(){try{const s=localStorage.getItem(KEY);if(s)return JSON.parse(s);}catch(e){storageOk=false;}return null;}
+let db=loadDb()||{v:1,entries:[],foods:[],weights:[],settings:null};
+db.entries=db.entries||[];db.foods=db.foods||[];db.weights=db.weights||[];
+function persistLocal(){try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){storageOk=false;}}
+function persist(){persistLocal();try{localStorage.setItem('badweight.lastChange',String(Date.now()));}catch(e){}schedulePush();}
+const touch=r=>{r.updatedAt=Date.now();return r;};
+function saveSettings(o){db.settings=Object.assign({},db.settings||{},o,{updatedAt:Date.now()});persist();}
+function adoptSettings(x){if(x&&typeof x==='object'&&(x.updatedAt||0)>((db.settings||{}).updatedAt||0)){db.settings=JSON.parse(JSON.stringify(x));persistLocal();return true;}return false;}
+const newerSettings=(a,b)=>!a?b:(!b?a:((b.updatedAt||0)>(a.updatedAt||0)?b:a));
+const hasData=()=>db.entries.some(x=>!x.deleted)||db.weights.some(x=>!x.deleted)||db.foods.some(x=>!x.deleted)||!!(db.settings&&db.settings.profile);
+
+/* ---------- datum a formátování ---------- */
+const pd=s=>{const a=s.split('-').map(Number);return new Date(a[0],a[1]-1,a[2]);};
+const isoD=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const todayIso=()=>isoD(new Date());
+const addDays=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return isoD(d);};
+const nf=(n,d=0)=>(n==null||isNaN(n))?'–':Number(n).toLocaleString('cs-CZ',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fdate=s=>{const a=s.split('-');return +a[2]+'. '+ +a[1]+'. '+a[0];};
+const sdate=s=>{const a=s.split('-');return +a[2]+'. '+ +a[1]+'.';};
+const WD=['neděle','pondělí','úterý','středa','čtvrtek','pátek','sobota'];
+function dayLabel(s){const t=todayIso();if(s===t)return 'Dnes, '+sdate(s);if(s===addDays(t,-1))return 'Včera, '+sdate(s);if(s===addDays(t,1))return 'Zítra, '+sdate(s);const w=WD[pd(s).getDay()];return w.charAt(0).toUpperCase()+w.slice(1)+' '+sdate(s)+(s.slice(0,4)!==t.slice(0,4)?s.slice(0,4):'');}
+const num=s=>{let t=String(s==null?'':s).replace(/[\s ]/g,'').replace(/(kcal|kg|g)$/i,'');if(t==='')return null;t=t.replace(',','.');if(!/^-?\d+(\.\d+)?$/.test(t))return NaN;return Number(t);};
+const inp=v=>v==null||v===''?'':String(v).replace('.',',');
+
+/* ---------- výpočty ---------- */
+const NK=['kcal','p','c','f','fib','sug'];
+const NL={kcal:'Kalorie',p:'Bílkoviny',c:'Sacharidy',f:'Tuky',fib:'Vláknina',sug:'Cukry'};
+const zero=()=>({kcal:0,p:0,c:0,f:0,fib:0,sug:0});
+const entN=e=>{const o=zero();NK.forEach(k=>{o[k]=((e.n&&+e.n[k])||0)*(e.g||0)/100;});return o;};
+function sumN(list){const o=zero();list.forEach(e=>{const x=entN(e);NK.forEach(k=>o[k]+=x[k]);});return o;}
+const dayEntries=d=>db.entries.filter(e=>!e.deleted&&e.date===d);
+const customFoods=()=>db.foods.filter(f=>!f.deleted).sort((a,b)=>a.name.localeCompare(b.name,'cs'));
+const BMAP=new Map(FOODS.map(f=>[f.id,f]));
+const foodById=id=>BMAP.get(id)||db.foods.find(f=>f.id===id&&!f.deleted)||null;
+const MEALS=[['b','Snídaně'],['s1','Dopolední svačina'],['l','Oběd'],['s2','Odpolední svačina'],['d','Večeře'],['s3','Druhá večeře']];
+const mealName=k=>(MEALS.find(m=>m[0]===k)||['','Jídlo'])[1];
+function guessMeal(){const h=new Date().getHours();return h<10?'b':h<12?'s1':h<14?'l':h<17?'s2':h<20?'d':'s3';}
+const ACTS=[[1.2,'Sedavý den, bez tréninku'],[1.375,'Lehká aktivita, 1–3 tréninky týdně'],[1.55,'Střední, 3–5 tréninků týdně'],[1.725,'Vysoká, 6–7 tréninků týdně'],[1.9,'Velmi vysoká, fyzická práce a trénink']];
+const GOALS=[['cut','Hubnutí',-400],['keep','Udržení váhy',0],['lean','Pomalé nabírání (čistá hmota)',250],['bulk','Nabírání svalů a váhy',400],['fast','Rychlé nabírání',600]];
+const prof=()=>(db.settings&&db.settings.profile)||null;
+function weightAt(d){const w=db.weights.filter(x=>!x.deleted&&x.date<=d).sort((a,b)=>b.date.localeCompare(a.date))[0];return w?w.kg:(prof()?prof().weight:null);}
+function calcTargets(p,w){
+  if(!p||!w)return null;
+  const bmr=10*w+6.25*p.height-5*p.age+(p.sex==='f'?-161:5),tdee=bmr*p.act,g=GOALS.find(x=>x[0]===p.goal)||GOALS[3];
+  const kcal=p.kcalManual?p.kcalManual:Math.round((tdee+g[2])/10)*10;
+  const pr=Math.round(p.protKg*w),fa=Math.round(p.fatKg*w),ch=Math.max(0,Math.round((kcal-pr*4-fa*9)/4));
+  return {bmr:bmr,tdee:tdee,surplus:kcal-tdee,kcal:kcal,p:pr,c:ch,f:fa,fib:Math.round(kcal/1000*14),sug:Math.round(kcal*0.1/4),w:w,goal:g};
+}
+const targets=d=>calcTargets(prof(),weightAt(d||todayIso()));
+const kgWeek=s=>s*7/7700;
+
+/* ---------- stav UI ---------- */
+let tab='day',cur=todayIso(),ovRange=30,foodQ='',foodSub='all';
+
+/* ---------- sheet ---------- */
+function toast(m){let t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','status');t.style.cssText='position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--ink);color:var(--card);padding:8px 14px;border-radius:10px;font-size:14px;z-index:99;pointer-events:none;transition:opacity .3s';document.body.appendChild(t);}t.textContent=m;t.style.opacity='1';clearTimeout(t._h);t._h=setTimeout(()=>{t.style.opacity='0';},1600);}
+function closeSheet(){$('#sheet').className='';$('#sheet').innerHTML='';render();}
+function openSheet(title,body,o){
+  o=o||{};
+  $('#sheet').innerHTML='<div class="scrim" data-act="close"></div><form class="panel" id="sf" novalidate><div class="ph"><h2>'+esc(title)+'</h2><button type="button" class="x" data-act="close" aria-label="Zavřít">✕</button></div><div class="pb">'+body+'</div><p class="err" id="err" role="alert" style="padding:0 16px;margin:6px 0 0"></p><div class="pf">'+(o.onDelete?'<button type="button" class="btn danger" id="del">Smazat</button>':'')+(o.noSave?'<button type="button" class="btn" data-act="close">Zavřít</button>':'<button class="btn primary" type="submit">'+(o.saveLabel||'Uložit')+'</button>')+'</div></form>';
+  $('#sheet').className='open';
+  $('#sf').onsubmit=e=>{e.preventDefault();if(o.noSave)return;let r=null;try{r=o.onSave?o.onSave():null;}catch(ex){r='Uložení selhalo: '+(ex&&ex.message||ex);}if(r){const er=$('#err');er.style.color='';er.textContent=r;}else{closeSheet();toast(o.okMsg||'Uloženo ✓');}};
+  if(o.onDelete){const b=$('#del');b.onclick=()=>{if(!b.dataset.arm){b.dataset.arm='1';b.textContent='Opravdu smazat?';return;}o.onDelete();closeSheet();toast('Smazáno');};}
+  if(o.after)o.after();
+}
+const val=id=>$('#'+id).value;
+const opts=(list,sel)=>list.map(x=>'<option value="'+esc(x[0])+'"'+(String(x[0])===String(sel)?' selected':'')+'>'+esc(x[1])+'</option>').join('');
+
+/* ---------- přehled dne ---------- */
+function bar(label,v,t,col,limit){
+  const pct=t?Math.min(100,v/t*100):0,over=t&&v>t*(limit?1:1.1);
+  return '<div class="mb"><div class="ml"><span>'+label+'</span><b'+(over&&limit?' style="color:var(--danger)"':'')+'>'+nf(v)+(t?' / '+nf(t):'')+' g'+(limit&&t?' <span style="font-weight:400">max</span>':'')+'</b></div><div class="t"><i style="width:'+pct+'%;background:'+(over&&limit?'var(--danger)':col)+'"></i></div></div>';
+}
+function ring(v,t){
+  const r=48,C=2*Math.PI*r,pct=t?Math.min(1,v/t):0,over=t&&v>t*1.1;
+  return '<div class="ring"><svg viewBox="0 0 112 112" aria-hidden="true"><circle class="tr" cx="56" cy="56" r="'+r+'"/><circle class="fg'+(over?' over':'')+'" cx="56" cy="56" r="'+r+'" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+(C*(1-pct)).toFixed(1)+'"/></svg><div class="in"><b>'+nf(v)+'</b><span>'+(t?'z '+nf(t)+' kcal':'kcal')+'</span></div></div>';
+}
+function viewDay(){
+  const T=targets(cur),es=dayEntries(cur),S=sumN(es);
+  let h='';
+  if(!prof())h+='<div class="banner">Nejdřív si nastav cíl, aplikace pak spočítá denní kalorie a bílkoviny pro nabírání. <button class="btn" data-act="profile">Nastavit cíl</button></div>';
+  h+='<div class="datenav"><button class="iconbtn" data-act="day-prev" aria-label="Předchozí den">‹</button><b>'+esc(dayLabel(cur))+'</b><button class="iconbtn" data-act="day-next" aria-label="Další den">›</button>'+(cur!==todayIso()?'<button class="iconbtn" data-act="day-today">Dnes</button>':'')+'</div>';
+  const left=T?T.kcal-S.kcal:null;
+  h+='<div class="card"><div class="hero">'+ring(S.kcal,T&&T.kcal)+'<div class="mac">'
+    +bar('Bílkoviny',S.p,T&&T.p,'var(--pr)')+bar('Sacharidy',S.c,T&&T.c,'var(--ch)')+bar('Tuky',S.f,T&&T.f,'var(--fa)')+'</div></div>'
+    +'<div class="two" style="margin-top:12px">'+bar('Vláknina',S.fib,T&&T.fib,'var(--fi)')+bar('Cukry',S.sug,T&&T.sug,'var(--su)',true)+'</div>'
+    +(T?'<p class="sub" style="margin:10px 0 0;font-size:14px;color:var(--ink)">'+(left>0?'Do cíle zbývá <b>'+nf(left)+' kcal</b>'+(T.p-S.p>0?' a <b>'+nf(T.p-S.p)+' g bílkovin</b>':', bílkoviny máš splněné')+'.':'Kalorický cíl je splněný'+(left<-T.kcal*0.1?', jsi '+nf(-left)+' kcal nad ním':'')+'.'+(T.p-S.p>0?' Chybí ještě '+nf(T.p-S.p)+' g bílkovin.':''))+'</p>':'')
+    +'</div>';
+  const w=db.weights.find(x=>!x.deleted&&x.date===cur);
+  h+='<div class="card wt" style="margin-top:8px"><div><div class="k">Váha '+(cur===todayIso()?'dnes':'v tento den')+'</div><div class="v" style="font-size:19px">'+(w?nf(w.kg,1)+' <small>kg</small>':'<small>nezapsáno</small>')+'</div></div><button class="btn sm" data-act="weight" data-d="'+cur+'">'+(w?'Upravit':'Zapsat váhu')+'</button></div>';
+  MEALS.forEach(m=>{
+    const me=es.filter(e=>e.meal===m[0]).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)),ms=sumN(me);
+    h+='<div class="card meal"><div class="mh"><div><h3>'+m[1]+'</h3>'+(me.length?'<p class="sub">'+nf(ms.kcal)+' kcal · B '+nf(ms.p)+' g · S '+nf(ms.c)+' g · T '+nf(ms.f)+' g</p>':'')+'</div><button class="btn sm" data-act="add" data-meal="'+m[0]+'">+ Přidat</button></div>'
+      +me.map(e=>{const x=entN(e);return '<button class="ent" data-act="entry" data-id="'+esc(e.id)+'"><div class="en">'+esc(e.name)+'<div>'+(e.quick?'zadáno ručně':nf(e.g)+' g')+' · B '+nf(x.p,x.p<10?1:0)+' · S '+nf(x.c)+' · T '+nf(x.f)+'</div></div><div class="ek">'+nf(x.kcal)+'<div>kcal</div></div></button>';}).join('')+'</div>';
+  });
+  if(!es.length){const pv=lastDayBefore(cur);if(pv)h+='<div class="actions"><button class="btn" data-act="copy-day" data-d="'+pv+'">Zkopírovat jídla z '+(pv===addDays(cur,-1)?'předchozího dne':esc(fdate(pv)))+'</button></div>';}
+  return h;
+}
+function lastDayBefore(d){let best='';db.entries.forEach(e=>{if(!e.deleted&&e.date<d&&e.date>best)best=e.date;});return best;}
+function copyDay(from){
+  const src=dayEntries(from);if(!src.length)return;const now=Date.now();
+  src.forEach((e,i)=>{db.entries.push({id:uid(),date:cur,meal:e.meal,foodId:e.foodId||null,name:e.name,g:e.g,n:Object.assign({},e.n),quick:!!e.quick,createdAt:now+i,updatedAt:now+i});});
+  persist();render();toast('Zkopírováno: '+src.length+' položek');
+}
+
+/* ---------- přidání jídla ---------- */
+function recentFoods(){const seen=new Set(),out=[];db.entries.filter(e=>!e.deleted&&e.foodId).sort((a,b)=>(b.createdAt||b.updatedAt||0)-(a.createdAt||a.updatedAt||0)).forEach(e=>{if(seen.has(e.foodId)||out.length>=15)return;const f=foodById(e.foodId);if(f){seen.add(e.foodId);out.push(Object.assign({lastG:e.g},f));}});return out;}
+function searchFoods(q){const t=norm(q).split(/\s+/).filter(Boolean);const all=customFoods().concat(FOODS);if(!t.length)return all;return all.filter(f=>{const s=norm(f.name+' '+(f.cat||''));return t.every(w=>s.indexOf(w)>=0);});}
+function foodRow(f,act){return '<button type="button" class="fr" data-act="'+act+'" data-id="'+esc(f.id)+'"><div class="fn">'+esc(f.name)+(f.builtin?'':'<span class="tag">vlastní</span>')+'<div>'+(f.lastG?'naposledy '+nf(f.lastG)+' g · ':'')+'B '+nf(f.n.p,1)+' · S '+nf(f.n.c,1)+' · T '+nf(f.n.f,1)+'</div></div><div class="fk"><b style="color:var(--ink)">'+nf(f.n.kcal)+'</b> kcal<div>na 100 g</div></div></button>';}
+function preview(n,g){const o={};NK.forEach(k=>o[k]=(+n[k]||0)*g/100);return '<div class="pv"><div><b>'+nf(o.kcal)+'</b><span>kcal</span></div><div><b>'+nf(o.p,1)+'</b><span>bílkoviny g</span></div><div><b>'+nf(o.c,1)+'</b><span>sacharidy g</span></div><div><b>'+nf(o.f,1)+'</b><span>tuky g</span></div><div><b>'+nf(o.fib,1)+'</b><span>vláknina g</span></div><div><b>'+nf(o.sug,1)+'</b><span>cukry g</span></div></div>';}
+function addSheet(meal,foodId){
+  let sel=null;
+  const body='<label for="a_meal">Jídlo</label><select class="f" id="a_meal">'+opts(MEALS,meal||guessMeal())+'</select><div id="a_pick"></div><div id="a_find"><label for="a_q">Hledat potravinu</label><input id="a_q" type="search" placeholder="např. kuřecí, rýže, tvaroh" autocomplete="off"><div class="res" id="a_res"></div></div>';
+  const list=()=>{const q=$('#a_q').value.trim();let h='';
+    if(!q){const r=recentFoods();if(r.length)h+='<h2>Naposledy použité</h2>'+r.map(f=>foodRow(f,'pick')).join('');const c=customFoods();if(c.length)h+='<h2>Moje potraviny</h2>'+c.map(f=>foodRow(f,'pick')).join('');if(!h)h='<p class="sub">Začni psát název. V databázi je '+FOODS.length+' běžných potravin a můžeš přidat vlastní.</p>';}
+    else{const r=searchFoods(q).slice(0,40);h=r.length?r.map(f=>foodRow(f,'pick')).join(''):'<p class="sub">Nic nenalezeno.</p>';}
+    h+='<div class="actions"><button type="button" class="btn" data-act="new-food-from-add">+ Nová potravina</button><button type="button" class="btn" data-act="quick">Zadat jen kalorie</button></div>';
+    $('#a_res').innerHTML=h;};
+  const pick=f=>{sel=f;const g=f.lastG||f.portion||100;
+    $('#a_find').style.display='none';
+    $('#a_pick').innerHTML='<div class="pick" style="margin-top:12px"><div><b>'+esc(f.name)+'</b><div class="sub">'+nf(f.n.kcal)+' kcal na 100 g</div></div><button type="button" class="btn sm" data-act="unpick">Změnit</button></div>'
+      +'<label for="a_g">Množství (g)</label><input id="a_g" inputmode="decimal" value="'+inp(Math.round(g))+'">'
+      +'<div class="chips">'+(f.portion?[1,2,3].map(k=>'<button type="button" data-g="'+f.portion*k+'">'+(k===1?'':k+'× ')+esc(f.pname||'porce')+' ('+nf(f.portion*k)+' g)</button>').join(''):'')+[50,100,150,200].map(x=>'<button type="button" data-g="'+x+'">'+x+' g</button>').join('')+'</div><div id="a_pv"></div>';
+    const up=()=>{const v=num($('#a_g').value);$('#a_pv').innerHTML=v>0?preview(f.n,v):'';};
+    $('#a_g').oninput=up;$('#a_pick').querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{$('#a_g').value=b.dataset.g;up();});up();
+    try{$('#a_g').focus();$('#a_g').select();}catch(e){}};
+  openSheet('Přidat jídlo',body,{saveLabel:'Přidat',okMsg:'Přidáno ✓',
+    after(){
+      $('#a_q').oninput=list;list();
+      $('#a_res').onclick=e=>{const b=e.target.closest('[data-act]');if(!b)return;e.stopPropagation();const a=b.dataset.act;
+        if(a==='pick'){const f=foodById(b.dataset.id);const r=recentFoods().find(x=>x.id===b.dataset.id);if(f)pick(r||f);}
+        else if(a==='quick')quickSheet($('#a_meal').value);
+        else if(a==='new-food-from-add')foodForm(null,null,$('#a_meal').value);};
+      $('#a_pick').onclick=e=>{const b=e.target.closest('[data-act=unpick]');if(!b)return;e.stopPropagation();sel=null;$('#a_pick').innerHTML='';$('#a_find').style.display='';$('#a_q').focus();};
+      if(foodId){const f=foodById(foodId);if(f)pick(f);}else{try{$('#a_q').focus();}catch(e){}}
+    },
+    onSave(){if(!sel)return 'Vyber potravinu ze seznamu.';const g=num(val('a_g'));if(!(g>0&&g<=5000))return 'Zadej množství v gramech (1 až 5000).';
+      const now=Date.now();db.entries.push({id:uid(),date:cur,meal:val('a_meal'),foodId:sel.id,name:sel.name,g:g,n:Object.assign({},sel.n),createdAt:now,updatedAt:now});persist();}
+  });
+}
+function entrySheet(id){
+  const e=db.entries.find(x=>x.id===id&&!x.deleted);if(!e)return;
+  if(e.quick)return quickSheet(e.meal,id);
+  const f=foodById(e.foodId)||{portion:null};
+  openSheet(e.name,'<label for="e_meal">Jídlo</label><select class="f" id="e_meal">'+opts(MEALS,e.meal)+'</select><div class="two"><div><label for="e_g">Množství (g)</label><input id="e_g" inputmode="decimal" value="'+inp(e.g)+'"></div><div><label for="e_d">Den</label><input id="e_d" type="date" value="'+e.date+'"></div></div>'
+    +(f.portion?'<div class="chips">'+[1,2,3].map(k=>'<button type="button" data-g="'+f.portion*k+'">'+(k===1?'':k+'× ')+esc(f.pname||'porce')+'</button>').join('')+'</div>':'')+'<div id="e_pv"></div><p class="sub">Nutriční hodnoty: '+nf(e.n.kcal)+' kcal, B '+nf(e.n.p,1)+' g, S '+nf(e.n.c,1)+' g, T '+nf(e.n.f,1)+' g na 100 g.</p>',{
+    after(){const up=()=>{const v=num($('#e_g').value);$('#e_pv').innerHTML=v>0?preview(e.n,v):'';};$('#e_g').oninput=up;$('#sheet').querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{$('#e_g').value=b.dataset.g;up();});up();},
+    onSave(){const g=num(val('e_g'));if(!(g>0&&g<=5000))return 'Zadej množství v gramech (1 až 5000).';const d=val('e_d');if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return 'Zadej den.';e.g=g;e.meal=val('e_meal');e.date=d;touch(e);persist();},
+    onDelete(){e.deleted=true;touch(e);persist();}
+  });
+}
+function quickSheet(meal,id){
+  const e=id?db.entries.find(x=>x.id===id):null,n=e?e.n:{};
+  openSheet(e?'Upravit záznam':'Zadat ručně','<p class="sub">Pro jídlo, které není v databázi (restaurace, hotovka). Zadej hodnoty za celou porci.</p><label for="q_name">Název</label><input id="q_name" value="'+esc(e?e.name:'')+'" placeholder="např. Oběd v jídelně"><label for="q_meal">Jídlo</label><select class="f" id="q_meal">'+opts(MEALS,e?e.meal:meal)+'</select>'
+    +'<div class="two"><div><label for="q_kcal">Kalorie (kcal)</label><input id="q_kcal" inputmode="decimal" value="'+inp(n.kcal)+'"></div><div><label for="q_p">Bílkoviny (g)</label><input id="q_p" inputmode="decimal" value="'+inp(n.p)+'"></div><div><label for="q_c">Sacharidy (g)</label><input id="q_c" inputmode="decimal" value="'+inp(n.c)+'"></div><div><label for="q_f">Tuky (g)</label><input id="q_f" inputmode="decimal" value="'+inp(n.f)+'"></div></div>',{
+    okMsg:e?'Uloženo ✓':'Přidáno ✓',
+    onSave(){const v={};for(const k of ['kcal','p','c','f']){const x=num(val('q_'+k));if(x==null){v[k]=0;continue;}if(isNaN(x)||x<0||x>10000)return 'Zkontroluj čísla, musí být kladná.';v[k]=x;}
+      if(!v.kcal)v.kcal=Math.round(v.p*4+v.c*4+v.f*9);if(!v.kcal)return 'Zadej aspoň kalorie.';
+      const nm=val('q_name').trim()||'Ruční záznam';const now=Date.now();
+      if(e){e.name=nm;e.meal=val('q_meal');e.n=Object.assign(zero(),v);touch(e);}else db.entries.push({id:uid(),date:cur,meal:val('q_meal'),foodId:null,name:nm,g:100,n:Object.assign(zero(),v),quick:true,createdAt:now,updatedAt:now});persist();},
+    onDelete:e?()=>{e.deleted=true;touch(e);persist();}:null
+  });
+}
+
+/* ---------- vlastní potraviny ---------- */
+function foodForm(id,copyId,backMeal){
+  const f=id?db.foods.find(x=>x.id===id&&!x.deleted):null,src=f||(copyId?foodById(copyId):null),n=src?src.n:{};
+  const fld=(k,l)=>'<div><label for="ff_'+k+'">'+l+'</label><input id="ff_'+k+'" inputmode="decimal" value="'+inp(n[k])+'"></div>';
+  openSheet(f?'Upravit potravinu':'Nová potravina','<p class="sub">Hodnoty opiš z etikety, vždy <b>na 100 g</b>.</p><label for="ff_name">Název</label><input id="ff_name" value="'+esc(src?src.name+(copyId&&!f?' (moje)':''):'')+'">'
+    +'<div class="two">'+fld('kcal','Energie (kcal)')+fld('p','Bílkoviny (g)')+fld('c','Sacharidy (g)')+fld('sug','z toho cukry (g)')+fld('f','Tuky (g)')+fld('fib','Vláknina (g)')+'</div>'
+    +'<div class="two"><div><label for="ff_por">Porce (g), nepovinné</label><input id="ff_por" inputmode="decimal" value="'+inp(src&&src.portion)+'"></div><div><label for="ff_pn">Název porce</label><input id="ff_pn" value="'+esc(src&&src.pname||'')+'" placeholder="ks, plátek, kelímek"></div></div>'
+    +'<p class="sub">Když energii nevyplníš, dopočítá se z maker.</p>',{
+    onSave(){const nm=val('ff_name').trim();if(!nm)return 'Zadej název.';const v={};
+      for(const k of NK){const x=num(val('ff_'+k));if(x==null){v[k]=0;continue;}if(isNaN(x)||x<0||(k!=='kcal'&&x>100)||x>900)return 'Zkontroluj hodnotu „'+NL[k]+'“ (na 100 g).';v[k]=x;}
+      if(!v.kcal)v.kcal=Math.round(v.p*4+v.c*4+v.f*9);if(!v.kcal)return 'Zadej energii nebo makra.';
+      if(v.sug>v.c)return 'Cukrů nemůže být víc než sacharidů.';
+      const por=num(val('ff_por'));if(por!=null&&(isNaN(por)||por<=0||por>5000))return 'Porci zadej v gramech.';
+      const rec=f||{id:'c-'+uid()};rec.name=nm;rec.n=v;rec.portion=por||null;rec.pname=val('ff_pn').trim();touch(rec);if(!f)db.foods.push(rec);persist();
+      if(backMeal!=null)setTimeout(()=>addSheet(backMeal,rec.id),0);},
+    onDelete:f?()=>{f.deleted=true;touch(f);persist();}:null
+  });
+}
+function foodInfo(id){
+  const f=foodById(id);if(!f)return;if(!f.builtin)return foodForm(id);
+  openSheet(f.name,'<p class="sub">'+esc(f.cat)+' · hodnoty na 100 g (orientační průměr)</p>'+preview(f.n,100)+(f.portion?'<p class="sub" style="margin-top:10px">Porce: '+esc(f.pname)+' = '+nf(f.portion)+' g</p>':'')
+    +'<div class="actions"><button type="button" class="btn primary" data-act="food-add" data-id="'+esc(f.id)+'">Přidat do '+(cur===todayIso()?'dneška':esc(sdate(cur)))+'</button><button type="button" class="btn" data-act="food-copy" data-id="'+esc(f.id)+'">Upravit jako vlastní</button></div>',{noSave:true});
+}
+function foodList(){
+  const q=foodQ.trim();let L=foodSub==='mine'?customFoods().filter(f=>!q||searchFoods(q).indexOf(f)>=0):searchFoods(q);
+  if(!L.length)return '<div class="empty">'+(foodSub==='mine'&&!q?'Zatím nemáš vlastní potraviny. Přidej třeba svůj oblíbený jogurt nebo protein podle etikety.':'Nic nenalezeno.')+'</div>';
+  let h='',cat=null;L.forEach(f=>{const c=f.builtin?f.cat:'Moje potraviny';if(c!==cat&&!q){h+='<h2>'+esc(c)+'</h2>';cat=c;}h+=foodRow(f,'food');});return '<div class="card" style="padding:4px 12px">'+h+'</div>';
+}
+function viewFoods(){
+  return '<div class="actions" style="margin-top:0"><button class="btn primary" data-act="new-food">+ Nová potravina</button></div><input id="fq" type="search" placeholder="Hledat potravinu" value="'+esc(foodQ)+'" autocomplete="off">'
+    +'<div class="seg"><button data-fsub="all" aria-pressed="'+(foodSub==='all')+'">Všechny</button><button data-fsub="mine" aria-pressed="'+(foodSub==='mine')+'">Moje ('+customFoods().length+')</button></div><div id="flist">'+foodList()+'</div>'
+    +'<p class="sub">Hodnoty ve vestavěné databázi jsou orientační průměry. U balených výrobků je přesnější opsat etiketu jako vlastní potravinu.</p>';
+}
+
+/* ---------- váha ---------- */
+function weightSheet(d){
+  const w=db.weights.find(x=>!x.deleted&&x.date===d);
+  openSheet('Váha','<div class="two"><div><label for="w_d">Den</label><input id="w_d" type="date" value="'+d+'"></div><div><label for="w_kg">Váha (kg)</label><input id="w_kg" inputmode="decimal" value="'+inp(w?w.kg:(weightAt(d)||''))+'"></div></div><p class="sub">Važ se ideálně ráno nalačno po toaletě. Trend se počítá ze 7denního průměru, takže denní výkyvy nevadí.</p>',{
+    after(){try{$('#w_kg').focus();$('#w_kg').select();}catch(e){}},
+    onSave(){const dd=val('w_d'),kg=num(val('w_kg'));if(!/^\d{4}-\d{2}-\d{2}$/.test(dd))return 'Zadej den.';if(!(kg>=30&&kg<=300))return 'Zadej váhu v kg (30 až 300).';
+      const ex=db.weights.find(x=>!x.deleted&&x.date===dd);if(w&&w.date!==dd){w.deleted=true;touch(w);}
+      if(ex){ex.kg=kg;touch(ex);}else db.weights.push(touch({id:'w-'+uid(),date:dd,kg:kg}));persist();},
+    onDelete:w?()=>{w.deleted=true;touch(w);persist();}:null
+  });
+}
+
+/* ---------- přehled ---------- */
+function avgWeights(from,to){
+  const ws=db.weights.filter(x=>!x.deleted).sort((a,b)=>a.date.localeCompare(b.date));
+  return ws.filter(w=>w.date>=from&&w.date<=to).map(w=>{const lo=addDays(w.date,-6),win=ws.filter(x=>x.date>=lo&&x.date<=w.date);return {date:w.date,kg:w.kg,avg:win.reduce((s,x)=>s+x.kg,0)/win.length};});
+}
+function weightChart(pts,T){
+  if(pts.length<2)return '<p class="sub">Pro graf zapiš váhu aspoň dvakrát.</p>';
+  const W=360,H=170,L=32,R=6,Tp=8,B=18,t0=pd(pts[0].date).getTime(),t1=pd(pts[pts.length-1].date).getTime()||t0+1,span=Math.max(1,t1-t0);
+  let mn=Math.min.apply(null,pts.map(p=>Math.min(p.kg,p.avg))),mx=Math.max.apply(null,pts.map(p=>Math.max(p.kg,p.avg)));
+  const tgEnd=T?pts[0].avg+kgWeek(T.surplus)*span/864e5/7:null;if(tgEnd!=null){mn=Math.min(mn,tgEnd);mx=Math.max(mx,tgEnd);}
+  if(mx-mn<1){mn-=0.5;mx+=0.5;}const pad=(mx-mn)*0.08;mn-=pad;mx+=pad;
+  const X=d=>L+(pd(d).getTime()-t0)/span*(W-L-R),Y=v=>Tp+(mx-v)/(mx-mn)*(H-Tp-B);
+  let s='<svg class="lc" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Graf váhy">';
+  for(let i=0;i<=3;i++){const v=mn+(mx-mn)*i/3,y=Y(v);s+='<line class="g" x1="'+L+'" x2="'+(W-R)+'" y1="'+y.toFixed(1)+'" y2="'+y.toFixed(1)+'"/><text x="'+(L-4)+'" y="'+(y+3).toFixed(1)+'" text-anchor="end">'+nf(v,1)+'</text>';}
+  s+='<text x="'+L+'" y="'+(H-6)+'">'+sdate(pts[0].date)+'</text><text x="'+(W-R)+'" y="'+(H-6)+'" text-anchor="end">'+sdate(pts[pts.length-1].date)+'</text>';
+  if(tgEnd!=null)s+='<line class="tg" x1="'+L+'" y1="'+Y(pts[0].avg).toFixed(1)+'" x2="'+(W-R)+'" y2="'+Y(tgEnd).toFixed(1)+'"/>';
+  pts.forEach(p=>{s+='<circle class="raw" cx="'+X(p.date).toFixed(1)+'" cy="'+Y(p.kg).toFixed(1)+'" r="2.6"/>';});
+  s+='<path class="ln" d="'+pts.map((p,i)=>(i?'L':'M')+X(p.date).toFixed(1)+' '+Y(p.avg).toFixed(1)).join(' ')+'"/></svg>';
+  return s;
+}
+function viewOverview(){
+  const to=todayIso(),from=addDays(to,-(ovRange-1)),T=targets(to);
+  const days=[];for(let d=from;d<=to;d=addDays(d,1))days.push(d);
+  const per=days.map(d=>{const es=dayEntries(d);return {d:d,n:es.length,s:sumN(es),t:targets(d)};}),logged=per.filter(x=>x.n);
+  const avg=k=>logged.length?logged.reduce((s,x)=>s+x.s[k],0)/logged.length:null;
+  const hitP=logged.filter(x=>x.t&&x.s.p>=x.t.p*0.95).length,hitK=logged.filter(x=>x.t&&x.s.kcal>=x.t.kcal*0.9&&x.s.kcal<=x.t.kcal*1.15).length;
+  let h='<div class="seg" style="margin-top:0">'+[[7,'7 dní'],[30,'30 dní'],[90,'90 dní']].map(r=>'<button data-range="'+r[0]+'" aria-pressed="'+(ovRange===r[0])+'">'+r[1]+'</button>').join('')+'</div>';
+  if(!logged.length&&!db.weights.some(w=>!w.deleted))return h+'<div class="empty">Za toto období zatím nic nezapsáno. Začni na kartě Den.</div>';
+  h+='<div class="grid"><div class="card"><div class="k">Průměr kalorií za den</div><div class="v">'+nf(avg('kcal'))+' <small>kcal</small></div><div class="sub">'+(T?'cíl '+nf(T.kcal)+' kcal':'cíl nenastaven')+'</div></div>'
+    +'<div class="card"><div class="k">Průměr bílkovin za den</div><div class="v">'+nf(avg('p'))+' <small>g</small></div><div class="sub">'+(T?'cíl '+nf(T.p)+' g':'')+'</div></div>'
+    +'<div class="card"><div class="k">Dny v kalorickém cíli</div><div class="v">'+hitK+' <small>z '+logged.length+'</small></div><div class="sub">90–115 % cíle</div></div>'
+    +'<div class="card"><div class="k">Dny se splněnými bílkovinami</div><div class="v">'+hitP+' <small>z '+logged.length+'</small></div><div class="sub">zapsáno '+logged.length+' z '+days.length+' dní</div></div></div>';
+  if(logged.length){
+    const fi=per.findIndex(x=>x.n);let rows=per.slice(fi);if(ovRange===90){rows=[];for(let i=per.length;i>0;i-=7){if(i<=fi)break;const ch=per.slice(Math.max(0,i-7),i),lg=ch.filter(x=>x.n);rows.push({d:ch[0].d,label:sdate(ch[0].d),n:lg.length,s:{kcal:lg.length?lg.reduce((s,x)=>s+x.s.kcal,0)/lg.length:0,p:lg.length?lg.reduce((s,x)=>s+x.s.p,0)/lg.length:0},t:ch[ch.length-1].t});}rows.reverse();}
+    const mx=Math.max.apply(null,rows.map(r=>Math.max(r.s.kcal,r.t?r.t.kcal:0)))*1.05||1;
+    h+='<h2>Kalorie '+(ovRange===90?'(týdenní průměr)':'po dnech')+'</h2><div class="card"><div class="legend"><span><i style="background:var(--kc)"></i>snědeno</span><span><i style="background:var(--ink);opacity:.55;width:3px"></i>cíl</span></div><div class="bars">'
+      +rows.slice().reverse().map(r=>'<div class="bar"><span>'+(r.label?'od '+r.label:esc(sdate(r.d)))+'</span><div class="t">'+(r.n?'<i style="width:'+(r.s.kcal/mx*100).toFixed(1)+'%;background:var(--kc)"></i>':'')+(r.t?'<u style="left:'+(r.t.kcal/mx*100).toFixed(1)+'%"></u>':'')+'</div><span class="n">'+(r.n?nf(r.s.kcal):'–')+'</span></div>').join('')+'</div></div>';
+  }
+  const pts=avgWeights(from,to);
+  h+='<h2>Váha</h2><div class="card">';
+  if(pts.length){const a=pts[0],b=pts[pts.length-1],wk=(pd(b.date)-pd(a.date))/864e5/7,rate=wk>=1?(b.avg-a.avg)/wk:null;
+    h+='<div class="grid" style="margin-bottom:10px"><div><div class="k">Aktuálně (7denní průměr)</div><div class="v">'+nf(b.avg,1)+' <small>kg</small></div></div><div><div class="k">Tempo</div><div class="v">'+(rate==null?'<small>málo dat</small>':(rate>0?'+':'')+nf(rate,2)+' <small>kg/týden</small>')+'</div><div class="sub">'+(T?'plán '+(T.surplus>=0?'+':'')+nf(kgWeek(T.surplus),2)+' kg/týden':'')+'</div></div></div>'
+      +'<div class="legend"><span><i style="background:var(--acc)"></i>7denní průměr</span><span><i style="background:var(--mute)"></i>vážení</span>'+(T?'<span><i style="background:var(--fi)"></i>plán</span>':'')+'</div>'+weightChart(pts,T);
+    if(rate!=null&&T&&T.surplus>100){const pl=kgWeek(T.surplus);h+='<p class="sub" style="font-size:14px;color:var(--ink)">'+(rate<pl*0.5?'Přibíráš pomaleji, než je plán. Zkus přidat zhruba 150 až 250 kcal denně.':rate>pl*1.6?'Přibíráš rychleji, než je plán. Část přírůstku může být tuk, zvaž ubrat 100 až 200 kcal.':'Tempo odpovídá plánu, jen tak dál.')+'</p>';}
+  }else h+='<p class="sub">Za toto období není zapsaná žádná váha.</p>';
+  h+='<div class="actions"><button class="btn" data-act="weight" data-d="'+to+'">Zapsat váhu</button></div></div>';
+  const wl=db.weights.filter(x=>!x.deleted).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,10);
+  if(wl.length)h+='<div class="list" style="margin-top:8px">'+wl.map((w,i)=>{const pr=wl[i+1];return '<button class="row" data-act="weight" data-d="'+w.date+'"><div class="r1"><span>'+fdate(w.date)+'</span><b>'+nf(w.kg,1)+' kg'+(pr?' <small style="font-weight:500;color:var(--mute)">'+(w.kg-pr.kg>=0?'+':'')+nf(w.kg-pr.kg,1)+'</small>':'')+'</b></div></button>';}).join('')+'</div>';
+  return h;
+}
+
+/* ---------- cíl ---------- */
+function profileSheet(){
+  const p=prof()||{sex:'m',age:'',height:'',weight:weightAt(todayIso())||'',act:1.55,goal:'bulk',protKg:2,fatKg:1,kcalManual:null};
+  openSheet('Můj cíl','<div class="two"><div><label for="p_sex">Pohlaví</label><select class="f" id="p_sex">'+opts([['m','Muž'],['f','Žena']],p.sex)+'</select></div><div><label for="p_age">Věk</label><input id="p_age" inputmode="numeric" value="'+inp(p.age)+'"></div>'
+    +'<div><label for="p_h">Výška (cm)</label><input id="p_h" inputmode="decimal" value="'+inp(p.height)+'"></div><div><label for="p_w">Váha (kg)</label><input id="p_w" inputmode="decimal" value="'+inp(weightAt(todayIso())||p.weight)+'"></div></div>'
+    +'<label for="p_act">Aktivita</label><select class="f" id="p_act">'+opts(ACTS,p.act)+'</select>'
+    +'<label for="p_goal">Cíl</label><select class="f" id="p_goal">'+opts(GOALS.map(g=>[g[0],g[1]+' ('+(g[2]>0?'+':'')+g[2]+' kcal)']),p.goal)+'</select>'
+    +'<div class="two"><div><label for="p_pk">Bílkoviny (g na kg)</label><input id="p_pk" inputmode="decimal" value="'+inp(p.protKg)+'"></div><div><label for="p_fk">Tuky (g na kg)</label><input id="p_fk" inputmode="decimal" value="'+inp(p.fatKg)+'"></div></div>'
+    +'<label for="p_km">Vlastní kalorický cíl (nepovinné)</label><input id="p_km" inputmode="numeric" value="'+inp(p.kcalManual)+'" placeholder="nech prázdné pro výpočet">'
+    +'<div id="p_res" class="pv"></div><p class="sub">Pro nabírání svalů se doporučuje 1,6 až 2,2 g bílkovin na kg a přebytek 250 až 500 kcal. Sacharidy se dopočítají ze zbytku.</p>',{
+    after(){const up=()=>{const r=read();const T=r.err?null:calcTargets(r.p,r.p.weight);$('#p_res').innerHTML=T?'<div><b>'+nf(T.kcal)+'</b><span>kcal denně</span></div><div><b>'+nf(T.p)+'</b><span>bílkoviny g</span></div><div><b>'+nf(T.c)+'</b><span>sacharidy g</span></div><div><b>'+nf(T.f)+'</b><span>tuky g</span></div><div><b>'+nf(T.tdee)+'</b><span>výdej kcal</span></div><div><b>'+(T.surplus>=0?'+':'')+nf(kgWeek(T.surplus),2)+'</b><span>kg za týden</span></div>':'';};
+      $('#sheet').querySelectorAll('input,select').forEach(i=>i.addEventListener('input',up));up();},
+    onSave(){const r=read();if(r.err)return r.err;const T=calcTargets(r.p,r.p.weight);if(T.c<50)return 'Na sacharidy zbývá málo kalorií. Sniž tuky nebo bílkoviny, nebo zvyš kalorický cíl.';
+      const had=!!prof();saveSettings({profile:r.p});if(!had&&!db.weights.some(w=>!w.deleted)){db.weights.push(touch({id:'w-'+uid(),date:todayIso(),kg:r.p.weight}));persist();}}
+  });
+  function read(){const g=id=>num(val(id)),age=g('p_age'),h=g('p_h'),w=g('p_w'),pk=g('p_pk'),fk=g('p_fk'),km=g('p_km');
+    if(!(age>=14&&age<=100))return {err:'Zadej věk (14 až 100 let).'};if(!(h>=120&&h<=230))return {err:'Zadej výšku v cm.'};if(!(w>=30&&w<=300))return {err:'Zadej váhu v kg.'};
+    if(!(pk>=0.8&&pk<=3.5))return {err:'Bílkoviny zadej v rozmezí 0,8 až 3,5 g na kg.'};if(!(fk>=0.4&&fk<=2))return {err:'Tuky zadej v rozmezí 0,4 až 2 g na kg.'};
+    if(km!=null&&!(km>=1000&&km<=7000))return {err:'Vlastní cíl zadej mezi 1000 a 7000 kcal, nebo pole nech prázdné.'};
+    return {p:{sex:val('p_sex'),age:Math.round(age),height:h,weight:w,act:+val('p_act'),goal:val('p_goal'),protKg:pk,fatKg:fk,kcalManual:km||null}};}
+}
+function viewGoal(){
+  const p=prof(),T=targets(todayIso());
+  if(!p)return '<div class="card"><h3 style="margin:0 0 6px">Nastav si cíl</h3><p style="margin:0 0 6px">Z výšky, váhy, věku a aktivity spočítám tvůj denní výdej. Pro nabírání k němu přidám přebytek a nastavím vysoký příjem bílkovin.</p><div class="actions"><button class="btn primary" data-act="profile">Nastavit cíl</button></div></div>'+tips();
+  return '<div class="card"><div class="k">Denní cíl</div><div class="v" style="font-size:32px">'+nf(T.kcal)+' <small>kcal</small></div><div class="sub">'+esc(T.goal[1])+(p.kcalManual?' · vlastní hodnota':'')+'</div>'
+    +'<div class="pv"><div><b style="color:var(--pr)">'+nf(T.p)+' g</b><span>bílkoviny</span></div><div><b style="color:var(--ch)">'+nf(T.c)+' g</b><span>sacharidy</span></div><div><b style="color:var(--fa)">'+nf(T.f)+' g</b><span>tuky</span></div><div><b style="color:var(--fi)">'+nf(T.fib)+' g</b><span>vláknina</span></div><div><b style="color:var(--su)">≤ '+nf(T.sug)+' g</b><span>cukry</span></div><div><b>'+nf(T.p*4/T.kcal*100)+' %</b><span>kcal z bílkovin</span></div></div></div>'
+    +'<div class="card" style="margin-top:8px"><div class="kv"><span>Bazální metabolismus</span><b>'+nf(T.bmr)+' kcal</b></div><div class="kv"><span>Celkový denní výdej</span><b>'+nf(T.tdee)+' kcal</b></div><div class="kv"><span>'+(T.surplus>=0?'Přebytek':'Deficit')+'</span><b>'+(T.surplus>=0?'+':'')+nf(T.surplus)+' kcal</b></div><div class="kv"><span>Očekávaná změna váhy</span><b>'+(T.surplus>=0?'+':'')+nf(kgWeek(T.surplus),2)+' kg za týden</b></div><div class="kv"><span>Počítáno s váhou</span><b>'+nf(T.w,1)+' kg</b></div><div class="kv" style="border:0"><span>Údaje</span><b>'+(p.sex==='f'?'žena':'muž')+', '+p.age+' let, '+nf(p.height)+' cm</b></div>'
+    +'<div class="actions"><button class="btn primary" data-act="profile">Upravit cíl</button></div><p class="sub" style="margin:0">Cíl se přepočítává podle poslední zapsané váhy, takže s rostoucí váhou roste i příjem.</p></div>'+tips();
+}
+function tips(){return '<h2>Jak nabírat</h2><div class="card"><ul class="tips"><li>Bílkoviny rozlož do 4 až 6 jídel po 25 až 40 g.</li><li>Když se ti nedaří sníst dost, pomůžou kaloricky husté potraviny: ořechy, arašídové máslo, olivový olej, ovesné vločky, plnotučné mléko, gainer.</li><li>Važ se každý den ve stejnou dobu a sleduj 7denní průměr. Cíl je přibližně 0,25 až 0,5 kg za týden.</li><li>Když váha 2 týdny stojí, přidej 150 až 250 kcal denně.</li><li>Bez silového tréninku jde přebytek hlavně do tuku.</li></ul></div>';}
+
+/* ---------- nastavení, záloha, import ---------- */
+function settingsSheet(){
+  openSheet('Nastavení','<h2 style="margin-top:4px">Záloha do cloudu</h2>'+cloudPanel()+'<p class="sub" id="syncinfo">'+infoText(syncSt)+'</p>'+fileSection()
+    +'<h2>Data</h2><div class="actions"><button type="button" class="btn" data-act="import">Import JSON</button></div><p class="sub">Záznamů jídel: '+db.entries.filter(e=>!e.deleted).length+', vážení: '+db.weights.filter(e=>!e.deleted).length+', vlastních potravin: '+customFoods().length+'.</p>'
+    +'<h2>O aplikaci</h2><p class="sub" style="margin:0">Data se ukládají jen v tomto zařízení a zálohují se do zvoleného úložiště. Hodnoty ve vestavěné databázi potravin jsou orientační průměry z běžných nutričních tabulek. Výpočet výdeje používá rovnici Mifflin-St Jeor.</p>',{noSave:true});
+}
+const KEYS=['entries','foods','weights'];
+function validRec(k,x){if(k==='entries')return typeof x.date==='string'&&typeof x.name==='string'&&x.n&&typeof x.n==='object';if(k==='foods')return typeof x.name==='string'&&x.n&&typeof x.n==='object';if(k==='weights')return typeof x.date==='string'&&typeof x.kg==='number';return false;}
+function mergeDb(inc){
+  if(!inc||typeof inc!=='object')throw new Error('Neplatný soubor.');
+  inc=JSON.parse(JSON.stringify(inc));let n=0;
+  KEYS.forEach(k=>{db[k]=db[k]||[];if(inc[k]!==undefined&&!Array.isArray(inc[k]))throw new Error('Neplatná data ('+k+').');
+    const m=new Map(db[k].map(x=>[x.id,x]));
+    (inc[k]||[]).forEach(x=>{if(!x||typeof x!=='object'||!x.id||!validRec(k,x))return;const c=m.get(x.id);if(!c||(x.updatedAt||0)>(c.updatedAt||0)){m.set(x.id,x);n++;}});
+    db[k]=Array.from(m.values());});
+  if(adoptSettings(inc.settings))n++;
+  persistLocal();return n;
+}
+function importSheet(){
+  openSheet('Import dat','<p class="sub">Vlož JSON nebo vyber soubor zálohy. Data se sloučí s existujícími (novější záznam vyhrává).</p><input id="i_file" type="file" accept=".json,application/json"><label for="i_json">Nebo vlož text</label><textarea id="i_json"></textarea>',{
+    saveLabel:'Sloučit',
+    after(){$('#i_file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('#i_json').value=r.result;$('#err').style.color='var(--ok)';$('#err').textContent='Soubor načten ('+f.name+'). Klepni na Sloučit.';};r.onerror=()=>{$('#err').textContent='Soubor se nepodařilo přečíst, vlož jeho text do pole níže.';};r.readAsText(f);};},
+    onSave(){try{const t=val('i_json').trim();if(!t)return 'Nic k importu.';let js;try{js=JSON.parse(t);}catch(x){return 'Soubor není platná záloha BadWeight.';}const n=mergeDb(js);if(!n)return 'Žádný nový záznam k přidání.';persist();}catch(e){return 'Import selhal: '+e.message;}}
+  });
+}
+
+/* ---------- vykreslení a události ---------- */
+const TABS=[['day','Den'],['over','Přehled'],['foods','Potraviny'],['goal','Cíl']];
+function render(){
+  $('#nav').innerHTML=TABS.map(t=>'<button data-tab="'+t[0]+'"'+(t[0]===tab?' aria-current="page"':'')+'>'+t[1]+'</button>').join('');
+  let h=backupNag()+(updReady?'<div class="banner">Je k dispozici nová verze aplikace. <button class="btn" data-act="app-reload">Obnovit</button></div>':'')+(loginNeeded?'<div class="banner">Přihlášení k '+pname()+' vypršelo, záloha čeká. <button class="btn" data-act="cloud-login">Přihlásit</button></div>':'')+(offer?'<div class="banner">V tomto zařízení nejsou žádná data, ale v záloze ('+pname()+') je '+offer+' záznamů. <button class="btn" data-act="restore-offer">Obnovit ze zálohy</button></div>':'');
+  h+=storageOk?'':'<div class="banner">Prohlížeč nepovoluje ukládání, data se po zavření ztratí. Zálohuj je v Nastavení.</div>';
+  h+=({day:viewDay,over:viewOverview,foods:viewFoods,goal:viewGoal})[tab]();
+  $('#main').innerHTML=h;
+  const fq=$('#fq');if(fq)fq.oninput=()=>{foodQ=fq.value;$('#flist').innerHTML=foodList();};
+}
+document.addEventListener('click',e=>{
+  const tb=e.target.closest('[data-tab]');if(tb){tab=tb.dataset.tab;render();window.scrollTo(0,0);return;}
+  const rb=e.target.closest('[data-range]');if(rb){ovRange=+rb.dataset.range;render();return;}
+  const fs=e.target.closest('[data-fsub]');if(fs){foodSub=fs.dataset.fsub;render();return;}
+  const a=e.target.closest('[data-act]');if(!a)return;
+  const id=a.dataset.id,act=a.dataset.act;
+  const m={close:closeSheet,settings:settingsSheet,profile:profileSheet,
+    'day-prev':()=>{cur=addDays(cur,-1);render();},'day-next':()=>{cur=addDays(cur,1);render();},'day-today':()=>{cur=todayIso();render();},
+    add:()=>addSheet(a.dataset.meal),entry:()=>entrySheet(id),'copy-day':()=>copyDay(a.dataset.d),weight:()=>weightSheet(a.dataset.d||cur),
+    'new-food':()=>foodForm(),food:()=>foodInfo(id),'food-add':()=>addSheet(null,id),'food-copy':()=>foodForm(null,id),
+    'import':importSheet,backup:()=>{backupNow();},'app-reload':()=>{location.reload();},'nag-later':()=>{lsSet(SNOOZE_KEY,String(Date.now()+3*864e5));render();},'nag-backup':()=>{if(cloud)backupNow().then(render);else fileBackup().then(m=>{toast(m.slice(0,80));render();});},'cloud-login':()=>cloudLogin(a.dataset.p||lsGet(WAS_KEY)||provList()[0]),'cloud-logout':()=>{if(confirmLogout()){cloudLogout();settingsSheet();}},'file-backup':()=>{fileBackup().then(m=>{const i=$('#fileinfo');if(i)i.textContent=m;});},'file-restore':()=>{closeSheet();importSheet();},'restore-offer':()=>{restoreNow();},restore:()=>{restoreNow().then(n=>{const i=$('#syncinfo');if(i&&n!=null)i.textContent='Ze zálohy bylo doplněno záznamů: '+n+'.';});}};
+  if(m[act]){e.preventDefault();m[act]();}
+});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!$('#sheet').className)render();});
+/* ---------- záloha do cloudu: OneDrive (Graph, PKCE) a Google Drive (appDataFolder) ---------- */
+const CFG=Object.assign({clientId:'',tenant:'common',googleClientId:''},window.BADWEIGHT_CONFIG||{});
+const REDIRECT=location.origin+location.pathname.replace(/index\.html$/,'');
+const CUR_KEY='badweight.cloud',PEND_KEY='badweight.auth.pending',LAST_KEY='badweight.lastBackup',FILE_KEY='badweight.lastFileBackup',WAS_KEY='badweight.cloud.was';
+let cloud=null,syncSt='local',pushT=null,pushing=false,again=false,offer=0,lastPushed='',odMsg='',loginNeeded=false;
+const lsGet=k=>{try{return localStorage.getItem(k);}catch(e){return null;}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,v);}catch(e){}};
+const lsDel=k=>{try{localStorage.removeItem(k);}catch(e){}};
+const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),ms))]);
+const rand=n=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return Array.from(a,x=>('0'+x.toString(16)).slice(-2)).join('');};
+async function s256(s){const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return btoa(String.fromCharCode.apply(null,new Uint8Array(d))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+const authErr=()=>{const e=new Error('auth');e.auth=true;return e;};
+const tokKey=p=>'badweight.tok.'+p;
+function getTok(p){try{return JSON.parse(lsGet(tokKey(p)));}catch(e){return null;}}
+function setTok(p,t){lsSet(tokKey(p),JSON.stringify(t));}
+const OD_AUTH='https://login.microsoftonline.com/'+CFG.tenant+'/oauth2/v2.0/',OD_SCOPE='Files.ReadWrite.AppFolder offline_access';
+const OD_FILE='https://graph.microsoft.com/v1.0/me/drive/special/approot:/badweight-backup.json';
+const GD_SCOPE='https://www.googleapis.com/auth/drive.appdata',GD_API='https://www.googleapis.com/drive/v3/files',GD_UP='https://www.googleapis.com/upload/drive/v3/files';
+async function odTokenReq(params){
+  const r=await withTimeout(fetch(OD_AUTH+'token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(params).toString()}),15000);
+  const j=await r.json();if(!r.ok||!j.access_token)throw new Error(j.error_description||j.error||'token');
+  const old=getTok('onedrive')||{};setTok('onedrive',{access:j.access_token,refresh:j.refresh_token||old.refresh,exp:Date.now()+(j.expires_in||3600)*1000});
+}
+const PROV={
+  onedrive:{name:'OneDrive',where:'aplikační složka na OneDrive',configured:()=>!!CFG.clientId,
+    async login(){const ver=rand(32),st=rand(8);lsSet(PEND_KEY,JSON.stringify({p:'onedrive',ver:ver,st:st}));
+      location.href=OD_AUTH+'authorize?'+new URLSearchParams({client_id:CFG.clientId,response_type:'code',redirect_uri:REDIRECT,response_mode:'query',scope:OD_SCOPE,state:st,code_challenge:await s256(ver),code_challenge_method:'S256',prompt:'select_account'}).toString();},
+    async finish(pend,q){if(q.has('error'))throw new Error(q.get('error_description')||q.get('error'));if(!q.has('code'))return false;
+      if(pend.st!==q.get('state'))throw new Error('neplatný stav');
+      await odTokenReq({client_id:CFG.clientId,grant_type:'authorization_code',code:q.get('code'),redirect_uri:REDIRECT,code_verifier:pend.ver,scope:OD_SCOPE});return true;},
+    async token(){const t=getTok('onedrive');if(!t)return null;if(t.exp>Date.now()+60000)return t.access;if(!t.refresh)return null;
+      try{await odTokenReq({client_id:CFG.clientId,grant_type:'refresh_token',refresh_token:t.refresh,scope:OD_SCOPE});return getTok('onedrive').access;}catch(e){lsDel(tokKey('onedrive'));return null;}},
+    async read(){const m=await cfetch('onedrive',OD_FILE);if(m.status===404)return {data:null,etag:null};if(!m.ok)throw new Error('OneDrive '+m.status);
+      const meta=await m.json(),c=await cfetch('onedrive',OD_FILE+':/content');if(!c.ok)throw new Error('OneDrive '+c.status);return {data:JSON.parse(await c.text()),etag:meta.eTag||null};},
+    async write(text,etag){const h={'Content-Type':'application/json'};if(etag)h['If-Match']=etag;
+      const r=await cfetch('onedrive',OD_FILE+':/content?@microsoft.graph.conflictBehavior=replace',{method:'PUT',headers:h,body:text});
+      if(r.status===412){const e=new Error('conflict');e.conflict=true;throw e;}if(!r.ok)throw new Error('OneDrive '+r.status);}
+  },
+  gdrive:{name:'Google Drive',where:'skrytá data aplikace na Disku Google',configured:()=>!!CFG.googleClientId,
+    async login(){const st=rand(8);lsSet(PEND_KEY,JSON.stringify({p:'gdrive',st:st}));
+      location.href='https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:CFG.googleClientId,redirect_uri:REDIRECT,response_type:'token',scope:GD_SCOPE,state:st,include_granted_scopes:'true'}).toString();},
+    async finish(pend,q,h){if(h.has('error'))throw new Error(h.get('error'));if(!h.has('access_token'))return false;
+      if(pend.st!==h.get('state'))throw new Error('neplatný stav');
+      setTok('gdrive',{access:h.get('access_token'),exp:Date.now()+(+h.get('expires_in')||3600)*1000});return true;},
+    async token(){const t=getTok('gdrive');return t&&t.exp>Date.now()+60000?t.access:null;},
+    async fileMeta(){const r=await cfetch('gdrive',GD_API+'?'+new URLSearchParams({spaces:'appDataFolder',q:"name='badweight-backup.json' and trashed=false",fields:'files(id,version)',pageSize:'10'}));
+      if(!r.ok)throw new Error('Google Drive '+r.status);const j=await r.json();return (j.files||[])[0]||null;},
+    async read(){const f=await this.fileMeta();if(!f)return {data:null,etag:null};const c=await cfetch('gdrive',GD_API+'/'+f.id+'?alt=media');
+      if(!c.ok)throw new Error('Google Drive '+c.status);return {data:JSON.parse(await c.text()),etag:f.id+'@'+f.version};},
+    async write(text,etag){
+      if(etag){const id=etag.split('@')[0],f=await this.fileMeta();if(!f||f.id+'@'+f.version!==etag){const e=new Error('conflict');e.conflict=true;throw e;}
+        const r=await cfetch('gdrive',GD_UP+'/'+id+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':'application/json'},body:text});if(!r.ok)throw new Error('Google Drive '+r.status);return;}
+      if(await this.fileMeta()){const e=new Error('conflict');e.conflict=true;throw e;}
+      const bd='bc'+rand(8),body='--'+bd+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify({name:'badweight-backup.json',parents:['appDataFolder']})+'\r\n--'+bd+'\r\nContent-Type: application/json\r\n\r\n'+text+'\r\n--'+bd+'--';
+      const r=await cfetch('gdrive',GD_UP+'?uploadType=multipart',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+bd},body:body});if(!r.ok)throw new Error('Google Drive '+r.status);}
+  }
+};
+const provList=()=>Object.keys(PROV).filter(k=>PROV[k].configured());
+const curProv=()=>{const p=lsGet(CUR_KEY);return p&&PROV[p]&&PROV[p].configured()?p:null;};
+const pname=()=>{const p=curProv()||lsGet(WAS_KEY);return p&&PROV[p]?PROV[p].name:'cloud';};
+async function cfetch(p,url,opt){
+  const tok=await PROV[p].token();if(!tok)throw authErr();
+  opt=opt||{};opt.headers=Object.assign({Authorization:'Bearer '+tok},opt.headers||{});
+  const r=await withTimeout(fetch(url,opt),20000);
+  if(r.status===401){lsDel(tokKey(p));throw authErr();}
+  return r;
+}
+const cloudSignedIn=()=>{const p=curProv();return !!(p&&getTok(p));};
+function cloudLogin(p){if(!PROV[p]||!PROV[p].configured())return;const c=curProv();if(c&&c!==p)lsDel(tokKey(c));lsSet(CUR_KEY,p);PROV[p].login();}
+function cloudLogout(){const p=curProv();if(p)lsDel(tokKey(p));lsDel(CUR_KEY);lsDel(WAS_KEY);loginNeeded=false;cloud=null;odMsg='';setSync('local');if(!$('#sheet').className)render();}
+async function handleRedirect(){
+  const q=new URLSearchParams(location.search),h=new URLSearchParams(location.hash.slice(1));
+  if(!q.has('code')&&!q.has('error')&&!h.has('access_token')&&!h.has('error'))return;
+  history.replaceState({},'',REDIRECT);
+  let pend=null;try{pend=JSON.parse(lsGet(PEND_KEY));}catch(e){}lsDel(PEND_KEY);
+  if(!pend||!PROV[pend.p]){odMsg='Přihlášení selhalo, zkus to znovu.';return;}
+  try{if(await PROV[pend.p].finish(pend,q,h)){lsSet(CUR_KEY,pend.p);lsSet(WAS_KEY,pend.p);loginNeeded=false;}}
+  catch(e){odMsg='Přihlášení k '+PROV[pend.p].name+' selhalo: '+e.message;}
+}
+const lastBackup=()=>lsGet(LAST_KEY)||'';
+const SYNC_TXT={
+  off:'Cloudová záloha není nastavená (config.js). Data jsou jen v tomto zařízení, zálohuj je ručně do souboru.',
+  local:'Nejsi přihlášený k žádnému cloudu. Data jsou jen v tomto zařízení.',
+  ok:'Lokální data se průběžně zálohují. Záloha se nikdy nepřepisuje starším stavem, jen doplňuje.',
+  busy:'Zálohuji…',
+  err:'Poslední záloha selhala, data zůstávají v zařízení. Zkus to znovu nebo se znovu přihlas.'};
+function infoText(st){const p=curProv();return (provList().length?(st==='ok'&&p?'Záloha: '+PROV[p].name+' ('+PROV[p].where+'). ':'')+SYNC_TXT[st]:SYNC_TXT.off)+(st==='ok'&&lastBackup()?' Poslední záloha: '+new Date(+lastBackup()).toLocaleString('cs-CZ')+'.':'')+(odMsg?' '+odMsg:'');}
+function setSync(st){syncSt=st;const e=$('#sync');if(e){e.textContent=({local:'⚠ jen v zařízení',ok:'☁ '+pname(),busy:'⟳ zálohuji…',err:'⚠ záloha selhala'})[st];e.className='sync '+st;}const i=$('#syncinfo');if(i)i.textContent=infoText(st);}
+const byId=(a,b)=>a.id<b.id?-1:a.id>b.id?1:0;
+function unionList(a,b){const m=new Map((a||[]).map(x=>[x.id,x]));(b||[]).forEach(x=>{if(!x||!x.id)return;const c=m.get(x.id);if(!c||(x.updatedAt||0)>(c.updatedAt||0))m.set(x.id,x);});return Array.from(m.values()).sort(byId);}
+function localExport(){const o={app:'badweight',v:1};KEYS.forEach(k=>{o[k]=(db[k]||[]).slice().sort(byId);});o.settings=db.settings||null;return o;}
+function unionDb(r,l){const o={app:'badweight',v:1};KEYS.forEach(k=>{o[k]=unionList(r&&r[k],l[k]);});o.settings=newerSettings(r&&r.settings,l.settings)||null;return o;}
+async function pushOnce(){
+  const P=PROV[curProv()],rem=await P.read(),merged=unionDb(rem.data,localExport()),text=JSON.stringify(merged);
+  if(rem.data&&JSON.stringify(unionDb(null,rem.data))===text)return;
+  if(text===lastPushed)return;
+  await P.write(text,rem.etag);lastPushed=text;
+}
+function authLost(){cloud=null;loginNeeded=true;odMsg='Přihlášení k '+pname()+' vypršelo, přihlas se znovu.';setSync('local');if(!$('#sheet').className)render();}
+async function pushAll(){
+  if(!cloud||!hasData())return;
+  if(pushing){again=true;return;}
+  pushing=true;setSync('busy');
+  try{do{again=false;for(let i=0;i<3;i++){try{await pushOnce();break;}catch(e){if(e.conflict&&i<2)continue;throw e;}}}while(again);
+    lsSet(LAST_KEY,String(Date.now()));setSync('ok');}
+  catch(e){if(e.auth)authLost();else{odMsg=e.message;setSync('err');}}
+  pushing=false;
+}
+function schedulePush(){if(!cloud||!hasData())return;clearTimeout(pushT);setSync('busy');pushT=setTimeout(pushAll,1500);}
+async function backupNow(){if(!cloud){odMsg=provList().length?'Nejdřív se přihlas ke cloudu.':'';setSync('local');return;}clearTimeout(pushT);await pushAll();}
+async function restoreNow(){
+  if(!cloud){odMsg=provList().length?'Nejdřív se přihlas ke cloudu.':'';setSync('local');return null;}
+  setSync('busy');
+  try{const rem=await PROV[curProv()].read();if(!rem.data){offer=0;setSync('ok');return 0;}
+    const n=mergeDb(rem.data);offer=0;persistLocal();if(!$('#sheet').className)render();await pushAll();return n;}
+  catch(e){if(e.auth)authLost();else setSync('err');return null;}
+}
+/* ruční záloha do souboru */
+const lastFile=()=>lsGet(FILE_KEY)||'';
+async function fileBackup(){
+  const text=JSON.stringify(localExport(),null,1),name='badweight-zaloha-'+todayIso()+'.json';
+  try{const dl=window.claude&&window.claude.use?await Promise.race([window.claude.use('downloads'),new Promise(r=>setTimeout(()=>r(null),1500))]):null;
+    if(dl){try{await dl.save({filename:name,data:text});lsSet(FILE_KEY,String(Date.now()));return 'Uloženo: '+name;}catch(x){return x&&x.code==='declined'?'Uložení zrušeno.':'Uložení se nepovedlo.';}}}catch(e){}
+  try{const f=new File([text],name,{type:'application/json'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Záloha BadWeight'});lsSet(FILE_KEY,String(Date.now()));return 'Záloha předána ke sdílení. Vyber např. Uložit do Souborů, iCloud nebo Disk Google.';}}
+  catch(e){if(e&&e.name==='AbortError')return 'Sdílení zrušeno.';}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();lsSet(FILE_KEY,String(Date.now()));return 'Soubor '+name+' se stahuje.';}
+  catch(e){return 'Uložení se nepovedlo: '+e.message;}
+}
+let updReady=false;
+const NAG_DAYS=7,SNOOZE_KEY='badweight.nagSnooze';
+function backupNag(){
+  if(!hasData())return '';
+  const now=Date.now(),lc=+(lsGet('badweight.lastChange')||0);if(!lc)return '';
+  const safe=Math.max(+(lastBackup()||0),+(lastFile()||0));
+  if(safe>=lc)return '';
+  const first=+(lsGet('badweight.firstSeen')||0)||now;if(!lsGet('badweight.firstSeen'))lsSet('badweight.firstSeen',String(now));
+  const since=safe||first,days=Math.floor((now-since)/864e5);
+  if(days<NAG_DAYS||+(lsGet(SNOOZE_KEY)||0)>now)return '';
+  return '<div class="banner">'+(safe?'Data nebyla zálohována '+days+' dní.':'Data v tomto zařízení zatím nikdy nebyla zálohována.')+' <button class="btn" data-act="nag-backup">Zálohovat</button> <button class="btn" data-act="nag-later">Později</button></div>';
+}
+function swSetup(){
+  try{if(!('serviceWorker' in navigator))return;
+    const had=!!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js').then(reg=>{
+      const watch=w=>{if(!w)return;w.addEventListener('statechange',()=>{if((w.state==='installed'||w.state==='activated')&&had&&!updReady){updReady=true;if(!$('#sheet').className)render();else toast('Je k dispozici nová verze aplikace');}});};
+      if(reg.installing)watch(reg.installing);
+      reg.addEventListener('updatefound',()=>watch(reg.installing));
+      const chk=()=>{try{reg.update();}catch(e){}};
+      document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});
+      setInterval(chk,30*60*1000);
+    }).catch(()=>{});
+  }catch(e){}
+}
+function cloudPanel(){
+  const L=provList(),p=curProv(),on=cloudSignedIn();
+  if(!L.length)return '<p class="sub">V souboru config.js není nastavené žádné úložiště (OneDrive ani Google Drive).</p>';
+  if(on)return '<div class="kv"><span>Připojeno</span><b>'+PROV[p].name+'</b></div><div class="actions"><button type="button" class="btn" data-act="backup">Zálohovat teď</button><button type="button" class="btn" data-act="restore">Obnovit ze zálohy</button></div><div class="actions"><button type="button" class="btn" data-act="cloud-logout">Odpojit '+PROV[p].name+'</button></div>';
+  return '<div class="actions">'+L.map(k=>'<button type="button" class="btn" data-act="cloud-login" data-p="'+k+'">Připojit '+PROV[k].name+'</button>').join('')+'</div>'+(L.length>1?'<p class="sub" style="margin:0">Zálohovat jde vždy do jednoho úložiště. Přepnutím na jiné se to původní odpojí (záloha v něm zůstane).</p>':'');
+}
+const confirmLogout=()=>{try{return confirm('Odpojit '+pname()+'? Data v zařízení i záloha v cloudu zůstanou.');}catch(e){return true;}};
+function fileSection(){const d=lastFile();return '<h2>Ruční záloha do souboru</h2><p class="sub" style="margin:0">Funguje bez registrace. Na telefonu se otevře Sdílet, kde zvolíš Uložit do Souborů, iCloud, Disk Google nebo e-mail. Obnovení ze souboru data sloučí, nic nepřepíše.</p><div class="actions"><button type="button" class="btn" data-act="file-backup">Uložit zálohu do souboru</button><button type="button" class="btn" data-act="file-restore">Obnovit ze souboru</button></div><p class="sub" id="fileinfo">'+(d?'Poslední ruční záloha: '+new Date(+d).toLocaleString('cs-CZ')+'.':'Ruční zálohu jsi v tomto zařízení zatím neuložil.')+'</p>';}
+async function startup(){
+  render();
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
+  swSetup();
+  if(!provList().length){setSync('local');return;}
+  await handleRedirect();
+  if(!cloudSignedIn()){loginNeeded=!!(lsGet(WAS_KEY)&&PROV[lsGet(WAS_KEY)]&&PROV[lsGet(WAS_KEY)].configured());setSync('local');render();return;}
+  cloud=true;setSync('busy');
+  try{const rem=await PROV[curProv()].read();
+    if(!hasData()){offer=rem.data?(rem.data.entries||[]).filter(v=>!v.deleted).length+(rem.data.weights||[]).filter(v=>!v.deleted).length:0;render();setSync('ok');}
+    else{if(rem.data&&adoptSettings(rem.data.settings))render();await pushAll();}
+  }catch(e){if(e.auth)authLost();else{odMsg=e.message;setSync('err');}}
+}
+startup();
+</script>
+</body>
+</html>

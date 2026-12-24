@@ -12,13 +12,13 @@ Zálohuje se vždy do jednoho připojeného úložiště, přepnout jde v Nastav
 1. Na github.com vytvoř repozitář (např. `badweight`, stačí public – v kódu nejsou žádná data).
 2. Nahraj do něj všechny soubory z této složky (index.html, config.js, sw.js, manifest.webmanifest, 3× icon-*.png).
 3. Settings → Pages → Source: *Deploy from a branch*, větev `main`, složka `/ (root)` → Save.
-4. Za minutu bude web na `https://TVOJE-JMENO.github.io/badweight/` (včetně lomítka na konci).
+4. Za minutu bude web na `https://franczwolf-er.github.io/BadWeight/` (včetně lomítka na konci).
 
 ## 2. OneDrive: použij registraci z BadCars (nejrychlejší)
 V `config.js` je už vložené stejné client ID jako u BadCars. Stačí do té registrace přidat novou adresu:
 1. https://entra.microsoft.com → Identity → Applications → **App registrations** → `BadCars`.
 2. **Authentication** → u platformy *Single-page application* → **Add URI** →
-   `https://TVOJE-JMENO.github.io/badweight/` (přesně, včetně lomítka na konci) → **Save**.
+   `https://franczwolf-er.github.io/BadWeight/` (přesně, včetně lomítka na konci) → **Save**.
 3. Hotovo. Záloha BadWeight se ukládá do vlastního souboru `badweight-backup.json`, se zálohou BadCars se nepotká.
 
 Chceš-li raději samostatnou registraci, postupuj podle kroku 2a a nové client ID vlož do `config.js`.
@@ -30,7 +30,7 @@ Chceš-li raději samostatnou registraci, postupuj podle kroku 2a a nové client
 3. Name: `BadWeight`.
    Supported account types: **Accounts in any organizational directory and personal Microsoft accounts**.
    Redirect URI: platforma **Single-page application (SPA)**, hodnota přesně adresa z kroku 1,
-   např. `https://TVOJE-JMENO.github.io/badweight/` → **Register**.
+   např. `https://franczwolf-er.github.io/BadWeight/` → **Register**.
 4. Na stránce aplikace zkopíruj **Application (client) ID**.
 5. API permissions → Add a permission → Microsoft Graph → **Delegated permissions** →
    zaškrtni `Files.ReadWrite.AppFolder` a `offline_access` (User.Read tam už je) → Add.
@@ -44,8 +44,8 @@ Chceš-li raději samostatnou registraci, postupuj podle kroku 2a a nové client
 4. **Data Access** → Add or remove scopes → přidej `.../auth/drive.appdata` → Update → Save.
 5. **Audience → Test users** → přidej svůj účet Google (a účty lidí, kterým aplikaci pošleš; v testovacím režimu až 100).
 6. **Clients → Create client** → typ **Web application**:
-   - Authorized JavaScript origins: `https://TVOJE-JMENO.github.io`
-   - Authorized redirect URIs: přesně adresa aplikace, např. `https://TVOJE-JMENO.github.io/badweight/`
+   - Authorized JavaScript origins: `https://franczwolf-er.github.io`
+   - Authorized redirect URIs: přesně adresa aplikace, např. `https://franczwolf-er.github.io/BadWeight/`
    → Create a zkopíruj **Client ID** (končí na `.apps.googleusercontent.com`).
 
 ## 3. Vložení client ID

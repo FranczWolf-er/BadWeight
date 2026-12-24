@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#c2410c">
 <title>BadWeight – kalorické tabulky</title>
-<meta name="claude:search" content="Kalorické tabulky pro nabírání svalů a váhy. Zapisuješ snědená jídla po gramech z databáze běžných českých potravin a aplikace počítá kalorie, bílkoviny, sacharidy, tuky, vlákninu a cukry proti dennímu cíli. Obsahuje výpočet cíle s kalorickým přebytkem, záznam váhy a přehled trendu. Podobné jako Kalorické tabulky nebo MyFitnessPal.">
+<meta name="claude:search" content="Kalorické tabulky pro nabírání svalů a váhy. Zapisuješ snědená jídla a sport po gramech z databáze běžných českých potravin a aplikace počítá kalorie, bílkoviny, sacharidy, tuky, vlákninu a cukry proti dennímu cíli. Obsahuje výpočet cíle s kalorickým přebytkem, záznam váhy a přehled trendu. Podobné jako Kalorické tabulky nebo MyFitnessPal.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -302,15 +302,15 @@ const FOODS=[];{let cat='';FOODS_RAW.forEach(r=>{if(r.length===1){cat=r[0];retur
 const KEY='badweight.v1';
 let storageOk=true;
 function loadDb(){try{const s=localStorage.getItem(KEY);if(s)return JSON.parse(s);}catch(e){storageOk=false;}return null;}
-let db=loadDb()||{v:1,entries:[],foods:[],weights:[],settings:null};
-db.entries=db.entries||[];db.foods=db.foods||[];db.weights=db.weights||[];
+let db=loadDb()||{v:1,entries:[],foods:[],weights:[],sports:[],settings:null};
+db.entries=db.entries||[];db.foods=db.foods||[];db.weights=db.weights||[];db.sports=db.sports||[];
 function persistLocal(){try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){storageOk=false;}}
 function persist(){persistLocal();try{localStorage.setItem('badweight.lastChange',String(Date.now()));}catch(e){}schedulePush();}
 const touch=r=>{r.updatedAt=Date.now();return r;};
 function saveSettings(o){db.settings=Object.assign({},db.settings||{},o,{updatedAt:Date.now()});persist();}
 function adoptSettings(x){if(x&&typeof x==='object'&&(x.updatedAt||0)>((db.settings||{}).updatedAt||0)){db.settings=JSON.parse(JSON.stringify(x));persistLocal();return true;}return false;}
 const newerSettings=(a,b)=>!a?b:(!b?a:((b.updatedAt||0)>(a.updatedAt||0)?b:a));
-const hasData=()=>db.entries.some(x=>!x.deleted)||db.weights.some(x=>!x.deleted)||db.foods.some(x=>!x.deleted)||!!(db.settings&&db.settings.profile);
+const hasData=()=>db.entries.some(x=>!x.deleted)||db.weights.some(x=>!x.deleted)||db.foods.some(x=>!x.deleted)||db.sports.some(x=>!x.deleted)||!!(db.settings&&db.settings.profile);
 
 /* ---------- datum a formátování ---------- */
 const pd=s=>{const a=s.split('-').map(Number);return new Date(a[0],a[1]-1,a[2]);};
@@ -338,18 +338,26 @@ const foodById=id=>BMAP.get(id)||db.foods.find(f=>f.id===id&&!f.deleted)||null;
 const MEALS=[['b','Snídaně'],['s1','Dopolední svačina'],['l','Oběd'],['s2','Odpolední svačina'],['d','Večeře'],['s3','Druhá večeře']];
 const mealName=k=>(MEALS.find(m=>m[0]===k)||['','Jídlo'])[1];
 function guessMeal(){const h=new Date().getHours();return h<10?'b':h<12?'s1':h<14?'l':h<17?'s2':h<20?'d':'s3';}
-const ACTS=[[1.2,'Sedavý den, bez tréninku'],[1.375,'Lehká aktivita, 1–3 tréninky týdně'],[1.55,'Střední, 3–5 tréninků týdně'],[1.725,'Vysoká, 6–7 tréninků týdně'],[1.9,'Velmi vysoká, fyzická práce a trénink']];
+const NEATS=[[1.2,'Sedavá práce, málo chůze'],[1.375,'Lehce aktivní, hodně chůze nebo práce ve stoje'],[1.55,'Fyzická práce'],[1.725,'Těžká fyzická práce']];
+const neatOf=p=>p.neat!=null?p.neat:(p.act>=1.725?1.55:p.act>=1.375?1.375:1.2);
+/* sport: MET hodnoty (Compendium of Physical Activities), počítá se čistý výdej nad klidový (MET − 1) */
+const SPORTS=[['gym','Posilování, střední intenzita',5],['gymh','Posilování, vysoká intenzita',6],['run8','Běh 8 km/h',8.3],['run10','Běh 10 km/h',9.8],['run12','Běh 12 km/h',11.8],['walk','Chůze svižná',4.3],['hike','Turistika',6],['bike','Kolo, střední tempo',7.5],['swim','Plavání',6],['hiit','HIIT, kruhový trénink',8],['ball','Fotbal, florbal, hokej',7.5],['racket','Tenis, squash, badminton',7.3],['box','Box, bojové sporty',9],['climb','Lezení',7.5],['yoga','Jóga, protahování',2.5],['other','Jiný sport (zadám kcal)',0]];
+const sportBy=k=>SPORTS.find(x=>x[0]===k)||SPORTS[SPORTS.length-1];
+const sportCalc=(k,min,kg)=>{const m=sportBy(k)[2];return m?Math.round((m-1)*kg*min/60):0;};
+const daySports=d=>db.sports.filter(x=>!x.deleted&&x.date===d);
+const sportKcal=d=>daySports(d).reduce((a,x)=>a+x.kcal,0);
 const GOALS=[['cut','Hubnutí',-400],['keep','Udržení váhy',0],['lean','Pomalé nabírání (čistá hmota)',250],['bulk','Nabírání svalů a váhy',400],['fast','Rychlé nabírání',600]];
 const prof=()=>(db.settings&&db.settings.profile)||null;
 function weightAt(d){const w=db.weights.filter(x=>!x.deleted&&x.date<=d).sort((a,b)=>b.date.localeCompare(a.date))[0];return w?w.kg:(prof()?prof().weight:null);}
-function calcTargets(p,w){
-  if(!p||!w)return null;
-  const bmr=10*w+6.25*p.height-5*p.age+(p.sex==='f'?-161:5),tdee=bmr*p.act,g=GOALS.find(x=>x[0]===p.goal)||GOALS[3];
-  const kcal=p.kcalManual?p.kcalManual:Math.round((tdee+g[2])/10)*10;
+function calcTargets(p,w,sport){
+  if(!p||!w)return null;sport=sport||0;
+  const bmr=10*w+6.25*p.height-5*p.age+(p.sex==='f'?-161:5),base=bmr*neatOf(p),tdee=base+sport,g=GOALS.find(x=>x[0]===p.goal)||GOALS[3];
+  const kcal=p.kcalManual?p.kcalManual+sport:Math.round((tdee+g[2])/10)*10;
   const pr=Math.round(p.protKg*w),fa=Math.round(p.fatKg*w),ch=Math.max(0,Math.round((kcal-pr*4-fa*9)/4));
-  return {bmr:bmr,tdee:tdee,surplus:kcal-tdee,kcal:kcal,p:pr,c:ch,f:fa,fib:Math.round(kcal/1000*14),sug:Math.round(kcal*0.1/4),w:w,goal:g};
+  return {bmr:bmr,neat:base-bmr,base:base,sport:sport,tdee:tdee,surplus:kcal-tdee,kcal:kcal,p:pr,c:ch,f:fa,fib:Math.round(kcal/1000*14),sug:Math.round(kcal*0.1/4),w:w,goal:g};
 }
-const targets=d=>calcTargets(prof(),weightAt(d||todayIso()));
+const targets=d=>{d=d||todayIso();return calcTargets(prof(),weightAt(d),sportKcal(d));};
+function avgSport(days){const to=todayIso();let t=0;for(let i=0;i<days;i++)t+=sportKcal(addDays(to,-i));return t/days;}
 const kgWeek=s=>s*7/7700;
 
 /* ---------- stav UI ---------- */
@@ -387,8 +395,8 @@ function viewDay(){
   h+='<div class="card"><div class="hero">'+ring(S.kcal,T&&T.kcal)+'<div class="mac">'
     +bar('Bílkoviny',S.p,T&&T.p,'var(--pr)')+bar('Sacharidy',S.c,T&&T.c,'var(--ch)')+bar('Tuky',S.f,T&&T.f,'var(--fa)')+'</div></div>'
     +'<div class="two" style="margin-top:12px">'+bar('Vláknina',S.fib,T&&T.fib,'var(--fi)')+bar('Cukry',S.sug,T&&T.sug,'var(--su)',true)+'</div>'
-    +(T?'<p class="sub" style="margin:10px 0 0;font-size:14px;color:var(--ink)">'+(left>0?'Do cíle zbývá <b>'+nf(left)+' kcal</b>'+(T.p-S.p>0?' a <b>'+nf(T.p-S.p)+' g bílkovin</b>':', bílkoviny máš splněné')+'.':'Kalorický cíl je splněný'+(left<-T.kcal*0.1?', jsi '+nf(-left)+' kcal nad ním':'')+'.'+(T.p-S.p>0?' Chybí ještě '+nf(T.p-S.p)+' g bílkovin.':''))+'</p>':'')
     +'</div>';
+  h+=energyCard(T,S);
   const w=db.weights.find(x=>!x.deleted&&x.date===cur);
   h+='<div class="card wt" style="margin-top:8px"><div><div class="k">Váha '+(cur===todayIso()?'dnes':'v tento den')+'</div><div class="v" style="font-size:19px">'+(w?nf(w.kg,1)+' <small>kg</small>':'<small>nezapsáno</small>')+'</div></div><button class="btn sm" data-act="weight" data-d="'+cur+'">'+(w?'Upravit':'Zapsat váhu')+'</button></div>';
   MEALS.forEach(m=>{
@@ -399,6 +407,37 @@ function viewDay(){
   if(!es.length){const pv=lastDayBefore(cur);if(pv)h+='<div class="actions"><button class="btn" data-act="copy-day" data-d="'+pv+'">Zkopírovat jídla z '+(pv===addDays(cur,-1)?'předchozího dne':esc(fdate(pv)))+'</button></div>';}
   return h;
 }
+function energyCard(T,S){
+  const sp=daySports(cur).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+  let h='<div class="card meal"><div class="mh"><div><h3>Výdej a bilance</h3>'+(T?'<p class="sub">Spáleno celkem '+nf(T.tdee)+' kcal</p>':'')+'</div><button class="btn sm" data-act="new-sport">+ Sport</button></div>';
+  if(T){const bal=S.kcal-T.tdee,plan=T.kcal-T.tdee,miss=Math.round(plan-bal);
+    h+='<div class="kv" style="margin-top:6px"><span>Bazální metabolismus</span><b>'+nf(T.bmr)+' kcal</b></div><div class="kv"><span>Běžná denní aktivita</span><b>'+nf(T.neat)+' kcal</b></div><div class="kv"><span>Sport</span><b>'+nf(T.sport)+' kcal</b></div>'
+      +'<div class="kv"><span>Snědeno − spáleno</span><b style="color:'+(bal>=plan?'var(--ok)':'var(--ink)')+'">'+(bal>=0?'+':'')+nf(bal)+' kcal</b></div><div class="kv" style="border:0"><span>Plánovaný '+(plan>=0?'přebytek':'deficit')+'</span><b>'+(plan>=0?'+':'')+nf(plan)+' kcal</b></div>'
+      +'<div class="banner" style="margin:8px 0 0;'+(miss>0?'':'background:var(--okbg);color:var(--ok)')+'">'+(miss>0?'Na plánovaný '+(plan>=0?'přebytek':'deficit')+' zbývá dojíst <b>'+nf(miss)+' kcal</b>'+(T.p-S.p>0?' a <b>'+nf(T.p-S.p)+' g bílkovin</b>':'')+'.':'Plánovaný '+(plan>=0?'přebytek':'deficit')+' je splněný'+(miss<-150?', jsi '+nf(-miss)+' kcal nad ním':'')+'.')+'</div>';}
+  h+=sp.map(x=>'<button class="ent" data-act="sport" data-id="'+esc(x.id)+'"><div class="en">'+esc(x.name)+'<div>'+(x.min?nf(x.min)+' min':'zadáno ručně')+(x.note?' · '+esc(x.note):'')+'</div></div><div class="ek">'+nf(x.kcal)+'<div>kcal</div></div></button>').join('');
+  if(!sp.length)h+='<p class="sub" style="margin:8px 0 0">Zapiš trénink a cíl na tento den se navýší o spálené kalorie.</p>';
+  return h+'</div>';
+}
+function sportSheet(id){
+  const x=id?db.sports.find(r=>r.id===id&&!r.deleted):null,kg=weightAt(x?x.date:cur)||75;
+  openSheet(x?'Upravit sport':'Přidat sport','<label for="s_t">Aktivita</label><select class="f" id="s_t">'+opts(SPORTS.map(r=>[r[0],r[1]]),x?x.type:(lastSport()||'gym'))+'</select>'
+    +'<div class="two"><div><label for="s_min">Délka (min)</label><input id="s_min" inputmode="numeric" value="'+inp(x?x.min:60)+'"></div><div><label for="s_kcal">Spáleno (kcal)</label><input id="s_kcal" inputmode="numeric" value="'+inp(x?x.kcal:'')+'"></div></div>'
+    +'<div class="chips">'+[30,45,60,90].map(m=>'<button type="button" data-min="'+m+'">'+m+' min</button>').join('')+'</div>'
+    +'<label for="s_note">Poznámka</label><input id="s_note" value="'+esc(x&&x.note||'')+'" placeholder="např. nohy, 5 km">'
+    +'<p class="sub" id="s_info"></p>',{
+    after(){let man=!!(x&&x.manual);const up=()=>{const t=val('s_t'),m=num(val('s_min'));if(!man&&sportBy(t)[2]&&m>0)$('#s_kcal').value=sportCalc(t,m,kg);
+        $('#s_info').textContent=sportBy(t)[2]?'Odhad podle tvé váhy '+nf(kg,1)+' kg a intenzity (MET '+nf(sportBy(t)[2],1)+'). Počítá se jen výdej navíc nad klidový, ten už je v bazálu. Hodnotu z hodinek můžeš přepsat.':'Zadej spálené kalorie, například z hodinek.';};
+      $('#s_t').onchange=()=>{man=false;up();};$('#s_min').oninput=up;$('#s_kcal').oninput=()=>{man=true;};
+      $('#sheet').querySelectorAll('[data-min]').forEach(b=>b.onclick=()=>{$('#s_min').value=b.dataset.min;up();});up();},
+    onSave(){const t=val('s_t'),m=num(val('s_min')),k=num(val('s_kcal'));
+      if(m!=null&&(isNaN(m)||m<0||m>600))return 'Délku zadej v minutách (0 až 600).';
+      if(!(k>=0&&k<=5000)||k==null)return 'Zadej spálené kalorie (0 až 5000).';
+      const auto=sportBy(t)[2]&&m>0?sportCalc(t,m,kg):null,now=Date.now();
+      const rec=x||{id:'s-'+uid(),date:cur,createdAt:now};rec.type=t;rec.name=t==='other'?(val('s_note').trim()||'Sport'):sportBy(t)[1];rec.min=m||0;rec.kcal=Math.round(k);rec.manual=auto!==Math.round(k);rec.note=t==='other'?'':val('s_note').trim();touch(rec);if(!x)db.sports.push(rec);persist();},
+    onDelete:x?()=>{x.deleted=true;touch(x);persist();}:null
+  });
+}
+function lastSport(){const l=db.sports.filter(x=>!x.deleted).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0))[0];return l&&l.type;}
 function lastDayBefore(d){let best='';db.entries.forEach(e=>{if(!e.deleted&&e.date<d&&e.date>best)best=e.date;});return best;}
 function copyDay(from){
   const src=dayEntries(from);if(!src.length)return;const now=Date.now();
@@ -542,7 +581,10 @@ function viewOverview(){
   h+='<div class="grid"><div class="card"><div class="k">Průměr kalorií za den</div><div class="v">'+nf(avg('kcal'))+' <small>kcal</small></div><div class="sub">'+(T?'cíl '+nf(T.kcal)+' kcal':'cíl nenastaven')+'</div></div>'
     +'<div class="card"><div class="k">Průměr bílkovin za den</div><div class="v">'+nf(avg('p'))+' <small>g</small></div><div class="sub">'+(T?'cíl '+nf(T.p)+' g':'')+'</div></div>'
     +'<div class="card"><div class="k">Dny v kalorickém cíli</div><div class="v">'+hitK+' <small>z '+logged.length+'</small></div><div class="sub">90–115 % cíle</div></div>'
-    +'<div class="card"><div class="k">Dny se splněnými bílkovinami</div><div class="v">'+hitP+' <small>z '+logged.length+'</small></div><div class="sub">zapsáno '+logged.length+' z '+days.length+' dní</div></div></div>';
+    +'<div class="card"><div class="k">Dny se splněnými bílkovinami</div><div class="v">'+hitP+' <small>z '+logged.length+'</small></div><div class="sub">zapsáno '+logged.length+' z '+days.length+' dní</div></div>'
+    +(logged.length&&logged[0].t?(()=>{const lt=logged.filter(x=>x.t),burn=lt.reduce((a,x)=>a+x.t.tdee,0)/lt.length,bal=lt.reduce((a,x)=>a+x.s.kcal-x.t.tdee,0)/lt.length,plan=lt.reduce((a,x)=>a+x.t.kcal-x.t.tdee,0)/lt.length,sp=lt.reduce((a,x)=>a+x.t.sport,0)/lt.length;
+      return '<div class="card"><div class="k">Průměrný výdej za den</div><div class="v">'+nf(burn)+' <small>kcal</small></div><div class="sub">z toho sport '+nf(sp)+' kcal</div></div><div class="card"><div class="k">Průměrná bilance za den</div><div class="v" style="color:'+(bal>=plan*0.8?'var(--ok)':'var(--danger)')+'">'+(bal>=0?'+':'')+nf(bal)+' <small>kcal</small></div><div class="sub">plán '+(plan>=0?'+':'')+nf(plan)+' kcal'+(plan-bal>50?', chybí '+nf(plan-bal)+' denně':'')+'</div></div>';})():'')
+    +'</div>';
   if(logged.length){
     const fi=per.findIndex(x=>x.n);let rows=per.slice(fi);if(ovRange===90){rows=[];for(let i=per.length;i>0;i-=7){if(i<=fi)break;const ch=per.slice(Math.max(0,i-7),i),lg=ch.filter(x=>x.n);rows.push({d:ch[0].d,label:sdate(ch[0].d),n:lg.length,s:{kcal:lg.length?lg.reduce((s,x)=>s+x.s.kcal,0)/lg.length:0,p:lg.length?lg.reduce((s,x)=>s+x.s.p,0)/lg.length:0},t:ch[ch.length-1].t});}rows.reverse();}
     const mx=Math.max.apply(null,rows.map(r=>Math.max(r.s.kcal,r.t?r.t.kcal:0)))*1.05||1;
@@ -564,15 +606,15 @@ function viewOverview(){
 
 /* ---------- cíl ---------- */
 function profileSheet(){
-  const p=prof()||{sex:'m',age:'',height:'',weight:weightAt(todayIso())||'',act:1.55,goal:'bulk',protKg:2,fatKg:1,kcalManual:null};
+  const p=prof()||{sex:'m',age:'',height:'',weight:weightAt(todayIso())||'',neat:1.375,goal:'bulk',protKg:2,fatKg:1,kcalManual:null};
   openSheet('Můj cíl','<div class="two"><div><label for="p_sex">Pohlaví</label><select class="f" id="p_sex">'+opts([['m','Muž'],['f','Žena']],p.sex)+'</select></div><div><label for="p_age">Věk</label><input id="p_age" inputmode="numeric" value="'+inp(p.age)+'"></div>'
     +'<div><label for="p_h">Výška (cm)</label><input id="p_h" inputmode="decimal" value="'+inp(p.height)+'"></div><div><label for="p_w">Váha (kg)</label><input id="p_w" inputmode="decimal" value="'+inp(weightAt(todayIso())||p.weight)+'"></div></div>'
-    +'<label for="p_act">Aktivita</label><select class="f" id="p_act">'+opts(ACTS,p.act)+'</select>'
+    +'<label for="p_act">Běžná aktivita (bez sportu)</label><select class="f" id="p_act">'+opts(NEATS,neatOf(p))+'</select><p class="sub">Trénink sem nepočítej, zapisuj ho na kartě Den. Cíl se v ten den sám navýší.</p>'
     +'<label for="p_goal">Cíl</label><select class="f" id="p_goal">'+opts(GOALS.map(g=>[g[0],g[1]+' ('+(g[2]>0?'+':'')+g[2]+' kcal)']),p.goal)+'</select>'
     +'<div class="two"><div><label for="p_pk">Bílkoviny (g na kg)</label><input id="p_pk" inputmode="decimal" value="'+inp(p.protKg)+'"></div><div><label for="p_fk">Tuky (g na kg)</label><input id="p_fk" inputmode="decimal" value="'+inp(p.fatKg)+'"></div></div>'
     +'<label for="p_km">Vlastní kalorický cíl (nepovinné)</label><input id="p_km" inputmode="numeric" value="'+inp(p.kcalManual)+'" placeholder="nech prázdné pro výpočet">'
     +'<div id="p_res" class="pv"></div><p class="sub">Pro nabírání svalů se doporučuje 1,6 až 2,2 g bílkovin na kg a přebytek 250 až 500 kcal. Sacharidy se dopočítají ze zbytku.</p>',{
-    after(){const up=()=>{const r=read();const T=r.err?null:calcTargets(r.p,r.p.weight);$('#p_res').innerHTML=T?'<div><b>'+nf(T.kcal)+'</b><span>kcal denně</span></div><div><b>'+nf(T.p)+'</b><span>bílkoviny g</span></div><div><b>'+nf(T.c)+'</b><span>sacharidy g</span></div><div><b>'+nf(T.f)+'</b><span>tuky g</span></div><div><b>'+nf(T.tdee)+'</b><span>výdej kcal</span></div><div><b>'+(T.surplus>=0?'+':'')+nf(kgWeek(T.surplus),2)+'</b><span>kg za týden</span></div>':'';};
+    after(){const up=()=>{const r=read();const T=r.err?null:calcTargets(r.p,r.p.weight);$('#p_res').innerHTML=T?'<div><b>'+nf(T.kcal)+'</b><span>kcal denně</span></div><div><b>'+nf(T.p)+'</b><span>bílkoviny g</span></div><div><b>'+nf(T.c)+'</b><span>sacharidy g</span></div><div><b>'+nf(T.f)+'</b><span>tuky g</span></div><div><b>'+nf(T.tdee)+'</b><span>výdej bez sportu</span></div><div><b>'+(T.surplus>=0?'+':'')+nf(kgWeek(T.surplus),2)+'</b><span>kg za týden</span></div>':'';};
       $('#sheet').querySelectorAll('input,select').forEach(i=>i.addEventListener('input',up));up();},
     onSave(){const r=read();if(r.err)return r.err;const T=calcTargets(r.p,r.p.weight);if(T.c<50)return 'Na sacharidy zbývá málo kalorií. Sniž tuky nebo bílkoviny, nebo zvyš kalorický cíl.';
       const had=!!prof();saveSettings({profile:r.p});if(!had&&!db.weights.some(w=>!w.deleted)){db.weights.push(touch({id:'w-'+uid(),date:todayIso(),kg:r.p.weight}));persist();}}
@@ -581,14 +623,14 @@ function profileSheet(){
     if(!(age>=14&&age<=100))return {err:'Zadej věk (14 až 100 let).'};if(!(h>=120&&h<=230))return {err:'Zadej výšku v cm.'};if(!(w>=30&&w<=300))return {err:'Zadej váhu v kg.'};
     if(!(pk>=0.8&&pk<=3.5))return {err:'Bílkoviny zadej v rozmezí 0,8 až 3,5 g na kg.'};if(!(fk>=0.4&&fk<=2))return {err:'Tuky zadej v rozmezí 0,4 až 2 g na kg.'};
     if(km!=null&&!(km>=1000&&km<=7000))return {err:'Vlastní cíl zadej mezi 1000 a 7000 kcal, nebo pole nech prázdné.'};
-    return {p:{sex:val('p_sex'),age:Math.round(age),height:h,weight:w,act:+val('p_act'),goal:val('p_goal'),protKg:pk,fatKg:fk,kcalManual:km||null}};}
+    return {p:{sex:val('p_sex'),age:Math.round(age),height:h,weight:w,neat:+val('p_act'),goal:val('p_goal'),protKg:pk,fatKg:fk,kcalManual:km||null}};}
 }
 function viewGoal(){
   const p=prof(),T=targets(todayIso());
-  if(!p)return '<div class="card"><h3 style="margin:0 0 6px">Nastav si cíl</h3><p style="margin:0 0 6px">Z výšky, váhy, věku a aktivity spočítám tvůj denní výdej. Pro nabírání k němu přidám přebytek a nastavím vysoký příjem bílkovin.</p><div class="actions"><button class="btn primary" data-act="profile">Nastavit cíl</button></div></div>'+tips();
-  return '<div class="card"><div class="k">Denní cíl</div><div class="v" style="font-size:32px">'+nf(T.kcal)+' <small>kcal</small></div><div class="sub">'+esc(T.goal[1])+(p.kcalManual?' · vlastní hodnota':'')+'</div>'
+  if(!p)return '<div class="card"><h3 style="margin:0 0 6px">Nastav si cíl</h3><p style="margin:0 0 6px">Z výšky, váhy, věku a běžné aktivity spočítám tvůj denní výdej, sport zapisuješ zvlášť. Pro nabírání k němu přidám přebytek a nastavím vysoký příjem bílkovin.</p><div class="actions"><button class="btn primary" data-act="profile">Nastavit cíl</button></div></div>'+tips();
+  return '<div class="card"><div class="k">Denní cíl '+(T.sport?'dnes (se sportem)':'v den bez sportu')+'</div><div class="v" style="font-size:32px">'+nf(T.kcal)+' <small>kcal</small></div><div class="sub">'+esc(T.goal[1])+(p.kcalManual?' · vlastní hodnota':'')+' · v den se sportem se cíl navýší o spálené kalorie</div>'
     +'<div class="pv"><div><b style="color:var(--pr)">'+nf(T.p)+' g</b><span>bílkoviny</span></div><div><b style="color:var(--ch)">'+nf(T.c)+' g</b><span>sacharidy</span></div><div><b style="color:var(--fa)">'+nf(T.f)+' g</b><span>tuky</span></div><div><b style="color:var(--fi)">'+nf(T.fib)+' g</b><span>vláknina</span></div><div><b style="color:var(--su)">≤ '+nf(T.sug)+' g</b><span>cukry</span></div><div><b>'+nf(T.p*4/T.kcal*100)+' %</b><span>kcal z bílkovin</span></div></div></div>'
-    +'<div class="card" style="margin-top:8px"><div class="kv"><span>Bazální metabolismus</span><b>'+nf(T.bmr)+' kcal</b></div><div class="kv"><span>Celkový denní výdej</span><b>'+nf(T.tdee)+' kcal</b></div><div class="kv"><span>'+(T.surplus>=0?'Přebytek':'Deficit')+'</span><b>'+(T.surplus>=0?'+':'')+nf(T.surplus)+' kcal</b></div><div class="kv"><span>Očekávaná změna váhy</span><b>'+(T.surplus>=0?'+':'')+nf(kgWeek(T.surplus),2)+' kg za týden</b></div><div class="kv"><span>Počítáno s váhou</span><b>'+nf(T.w,1)+' kg</b></div><div class="kv" style="border:0"><span>Údaje</span><b>'+(p.sex==='f'?'žena':'muž')+', '+p.age+' let, '+nf(p.height)+' cm</b></div>'
+    +'<div class="card" style="margin-top:8px"><div class="kv"><span>Bazální metabolismus</span><b>'+nf(T.bmr)+' kcal</b></div><div class="kv"><span>Běžná denní aktivita</span><b>'+nf(T.neat)+' kcal</b></div><div class="kv"><span>Výdej bez sportu</span><b>'+nf(T.base)+' kcal</b></div><div class="kv"><span>Sport, průměr 14 dní</span><b>'+nf(avgSport(14))+' kcal/den</b></div><div class="kv"><span>Průměrný celkový výdej</span><b>'+nf(T.base+avgSport(14))+' kcal</b></div><div class="kv"><span>'+(T.surplus>=0?'Přebytek':'Deficit')+'</span><b>'+(T.surplus>=0?'+':'')+nf(T.surplus)+' kcal</b></div><div class="kv"><span>Očekávaná změna váhy</span><b>'+(T.surplus>=0?'+':'')+nf(kgWeek(T.surplus),2)+' kg za týden</b></div><div class="kv"><span>Počítáno s váhou</span><b>'+nf(T.w,1)+' kg</b></div><div class="kv" style="border:0"><span>Údaje</span><b>'+(p.sex==='f'?'žena':'muž')+', '+p.age+' let, '+nf(p.height)+' cm</b></div>'
     +'<div class="actions"><button class="btn primary" data-act="profile">Upravit cíl</button></div><p class="sub" style="margin:0">Cíl se přepočítává podle poslední zapsané váhy, takže s rostoucí váhou roste i příjem.</p></div>'+tips();
 }
 function tips(){return '<h2>Jak nabírat</h2><div class="card"><ul class="tips"><li>Bílkoviny rozlož do 4 až 6 jídel po 25 až 40 g.</li><li>Když se ti nedaří sníst dost, pomůžou kaloricky husté potraviny: ořechy, arašídové máslo, olivový olej, ovesné vločky, plnotučné mléko, gainer.</li><li>Važ se každý den ve stejnou dobu a sleduj 7denní průměr. Cíl je přibližně 0,25 až 0,5 kg za týden.</li><li>Když váha 2 týdny stojí, přidej 150 až 250 kcal denně.</li><li>Bez silového tréninku jde přebytek hlavně do tuku.</li></ul></div>';}
@@ -596,11 +638,11 @@ function tips(){return '<h2>Jak nabírat</h2><div class="card"><ul class="tips">
 /* ---------- nastavení, záloha, import ---------- */
 function settingsSheet(){
   openSheet('Nastavení','<h2 style="margin-top:4px">Záloha do cloudu</h2>'+cloudPanel()+'<p class="sub" id="syncinfo">'+infoText(syncSt)+'</p>'+fileSection()
-    +'<h2>Data</h2><div class="actions"><button type="button" class="btn" data-act="import">Import JSON</button></div><p class="sub">Záznamů jídel: '+db.entries.filter(e=>!e.deleted).length+', vážení: '+db.weights.filter(e=>!e.deleted).length+', vlastních potravin: '+customFoods().length+'.</p>'
+    +'<h2>Data</h2><div class="actions"><button type="button" class="btn" data-act="import">Import JSON</button></div><p class="sub">Záznamů jídel: '+db.entries.filter(e=>!e.deleted).length+', sportu: '+db.sports.filter(e=>!e.deleted).length+', vážení: '+db.weights.filter(e=>!e.deleted).length+', vlastních potravin: '+customFoods().length+'.</p>'
     +'<h2>O aplikaci</h2><p class="sub" style="margin:0">Data se ukládají jen v tomto zařízení a zálohují se do zvoleného úložiště. Hodnoty ve vestavěné databázi potravin jsou orientační průměry z běžných nutričních tabulek. Výpočet výdeje používá rovnici Mifflin-St Jeor.</p>',{noSave:true});
 }
-const KEYS=['entries','foods','weights'];
-function validRec(k,x){if(k==='entries')return typeof x.date==='string'&&typeof x.name==='string'&&x.n&&typeof x.n==='object';if(k==='foods')return typeof x.name==='string'&&x.n&&typeof x.n==='object';if(k==='weights')return typeof x.date==='string'&&typeof x.kg==='number';return false;}
+const KEYS=['entries','foods','weights','sports'];
+function validRec(k,x){if(k==='entries')return typeof x.date==='string'&&typeof x.name==='string'&&x.n&&typeof x.n==='object';if(k==='foods')return typeof x.name==='string'&&x.n&&typeof x.n==='object';if(k==='weights')return typeof x.date==='string'&&typeof x.kg==='number';if(k==='sports')return typeof x.date==='string'&&typeof x.kcal==='number';return false;}
 function mergeDb(inc){
   if(!inc||typeof inc!=='object')throw new Error('Neplatný soubor.');
   inc=JSON.parse(JSON.stringify(inc));let n=0;
@@ -637,7 +679,7 @@ document.addEventListener('click',e=>{
   const id=a.dataset.id,act=a.dataset.act;
   const m={close:closeSheet,settings:settingsSheet,profile:profileSheet,
     'day-prev':()=>{cur=addDays(cur,-1);render();},'day-next':()=>{cur=addDays(cur,1);render();},'day-today':()=>{cur=todayIso();render();},
-    add:()=>addSheet(a.dataset.meal),entry:()=>entrySheet(id),'copy-day':()=>copyDay(a.dataset.d),weight:()=>weightSheet(a.dataset.d||cur),
+    add:()=>addSheet(a.dataset.meal),entry:()=>entrySheet(id),'copy-day':()=>copyDay(a.dataset.d),'new-sport':()=>sportSheet(),sport:()=>sportSheet(id),weight:()=>weightSheet(a.dataset.d||cur),
     'new-food':()=>foodForm(),food:()=>foodInfo(id),'food-add':()=>addSheet(null,id),'food-copy':()=>foodForm(null,id),
     'import':importSheet,backup:()=>{backupNow();},'app-reload':()=>{location.reload();},'nag-later':()=>{lsSet(SNOOZE_KEY,String(Date.now()+3*864e5));render();},'nag-backup':()=>{if(cloud)backupNow().then(render);else fileBackup().then(m=>{toast(m.slice(0,80));render();});},'cloud-login':()=>cloudLogin(a.dataset.p||lsGet(WAS_KEY)||provList()[0]),'cloud-logout':()=>{if(confirmLogout()){cloudLogout();settingsSheet();}},'file-backup':()=>{fileBackup().then(m=>{const i=$('#fileinfo');if(i)i.textContent=m;});},'file-restore':()=>{closeSheet();importSheet();},'restore-offer':()=>{restoreNow();},restore:()=>{restoreNow().then(n=>{const i=$('#syncinfo');if(i&&n!=null)i.textContent='Ze zálohy bylo doplněno záznamů: '+n+'.';});}};
   if(m[act]){e.preventDefault();m[act]();}
